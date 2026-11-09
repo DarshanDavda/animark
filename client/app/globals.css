@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #211d38;
+  --ink-raised: #2c2748;
+  --tone: #4a4470;
+  --paper: #edebf5;
+  --muted: #9c97b8;
+  --fallback-accent: #8fa8ff;
+}
+
+/* Tailwind v4: tokens are mapped here instead of tailwind.config.js */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-raised: var(--ink-raised);
+  --color-tone: var(--tone);
+  --color-paper: var(--paper);
+  --color-muted: var(--muted);
+  --color-accent: var(--fallback-accent);
+  --font-sans: var(--font-body), "Zen Kaku Gothic New", sans-serif;
+  --font-display: var(--font-display), "Dela Gothic One", sans-serif;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-body), sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* Display type: tight and poster-like */
+.font-display {
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+:focus-visible {
+  outline: 2px solid var(--fallback-accent);
+  outline-offset: 2px;
+}
+
+/* Screentone: halftone dots in --tone on --ink */
+.screentone {
+  background-color: var(--ink);
+  background-image: radial-gradient(var(--tone) 1.2px, transparent 1.6px);
+  background-size: 8px 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

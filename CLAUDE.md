@@ -1,0 +1,214 @@
+# Anime Discovery & Streaming Site
+
+A full-stack anime discovery site with a polished, modern streaming-site UI (dark theme, carousels, detail pages, watchlists), plus an ML-powered recommendation service.
+
+## Content rule (non-negotiable)
+
+This project only uses content we have the right to use:
+- Anime metadata and images come from the **AniList** API (Jikan/MyAnimeList as backup).
+- Trailers are **YouTube embeds** using IDs from AniList.
+- "Where to watch" buttons link to **official platforms** (AniList `externalLinks`).
+- The video player streams **only** our own test videos or genuinely public-domain animation stored in our own bucket.
+
+Never add code that scrapes, embeds, proxies or links to episodes from unofficial/pirate sources or video hosts. If a task seems to require that, stop and ask.
+
+## Repo structure (monorepo)
+
+```
+/
+├── client/        # Next.js (App Router) + Tailwind CSS — frontend
+├── server/        # Express.js + MongoDB (Mongoose) — REST API
+├── recommender/   # Python FastAPI — recommendation microservice
+├── CLAUDE.md
+└── README.md
+```
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Frontend | Next.js (App Router), React, Tailwind CSS |
+| Data fetching (client) | fetch / SWR against our Express API |
+| Backend | Node.js + Express.js (REST) |
+| Database | MongoDB Atlas + Mongoose |
+| Auth | JWT stored in httpOnly cookies, bcrypt for passwords; Google OAuth later |
+| Cache | Redis (Upstash) in the Express server |
+| External data | AniList GraphQL API (`https://graphql.anilist.co`), Jikan as fallback |
+| Video player | hls.js (or Video.js) |
+| Video storage | Cloudflare R2 (HLS segments of legal content only) |
+| Recommender | Python, FastAPI, scikit-learn, pandas |
+| Deploy | Vercel (client), Render (server + recommender), MongoDB Atlas |
+
+## Architecture
+
+- The **client never calls AniList directly**. All AniList requests go through the Express server, which caches responses in Redis (AniList is rate-limited).
+- Suggested cache TTLs: trending/seasonal lists 1 hour, anime detail pages 24 hours, search results 15 minutes.
+- Anime metadata is not stored permanently in MongoDB; we store only user-generated data and AniList IDs.
+- The recommender is a separate service; the Express server calls it and returns results to the client.
+
+## Data models (Mongoose)
+
+- **User**: name, email (unique), passwordHash, avatar, createdAt
+- **WatchlistEntry**: userId, animeId (AniList ID), status (`watching` | `completed` | `plan_to_watch` | `dropped`), progress (episode number), updatedAt. Unique index on (userId, animeId).
+- **Comment**: userId, animeId, episode (optional), text, createdAt
+- **Rating**: userId, animeId, score (1–10). Unique index on (userId, animeId).
+- **Video**: animeId or custom title, episode, hlsUrl, source/licence note (required — must state why we're allowed to host it)
+
+## Pages (client)
+
+| Route | Purpose |
+|---|---|
+| `/` | Home: hero banner, Trending, This Season, Top Rated, Upcoming carousels |
+| `/search` | Search with filters: genre, year, season, format, status, sort |
+| `/anime/[id]` | Detail: banner, cover, synopsis, score, studio, characters, relations, trailer, where-to-watch, add to watchlist |
+| `/watch/[videoId]` | HLS player for legal content, resume playback |
+| `/schedule` | Weekly airing calendar |
+| `/profile` | Watchlist tabs + history |
+| `/login`, `/signup` | Auth |
+
+## API routes (server)
+
+- `GET /api/anime/trending`, `/api/anime/seasonal`, `/api/anime/top`, `/api/anime/upcoming`
+- `GET /api/anime/:id`
+- `GET /api/anime/search?q=&genre=&year=&season=&format=&status=&sort=&page=`
+- `GET /api/schedule?week=`
+- `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
+- `GET/POST/PATCH/DELETE /api/watchlist`
+- `GET/POST /api/anime/:id/comments`
+- `POST /api/anime/:id/rating`
+- `GET /api/recommendations` (proxies to recommender)
+- `GET /api/videos/:id`
+
+## Environment variables
+
+Never commit secrets. Each app has its own git-ignored `.env` and a committed `.env.example`.
+
+- **server/.env**: `PORT`, `MONGODB_URI`, `JWT_SECRET`, `UPSTASH_REDIS_URL`, `UPSTASH_REDIS_TOKEN`, `CLIENT_URL`, `RECOMMENDER_URL`
+- **client/.env.local**: `NEXT_PUBLIC_API_URL`
+- **recommender/.env**: `MONGODB_URI` (read-only use)
+
+## Conventions
+
+- JavaScript (ES modules) for client and server; TypeScript optional later.
+- Tailwind only for styling; dark theme by default, mobile-first responsive layout.
+- Reusable components in `client/components/` (AnimeCard, Carousel, HeroBanner, FilterBar, Navbar, Footer).
+- Server structure: `routes/`, `controllers/`, `models/`, `middleware/`, `services/` (AniList client, cache).
+- Validate all request input on the server; return consistent JSON errors `{ error: "message" }`.
+- Handle AniList failures gracefully (fallback to cache, then Jikan, then a friendly error state).
+- Keep commits small, one feature per commit.
+
+## Design system
+
+Read this before building any UI. The goal is a site that looks like it was designed for anime and nothing else, not a generic streaming template.
+
+### Concept: "the art is the colour"
+
+Anime has the most colourful key art of any medium, so the UI stays quiet ink-and-paper and lets each show supply its own colour. AniList returns `coverImage.color` (a hex per anime). Use it as that show's accent everywhere the show appears: card underline, detail-page banner tint, progress bars, the active watchlist status. The site has no fixed brand accent competing with the artwork.
+
+The second idea comes from manga itself: **panels and screentone**. Layout borrows manga panel gutters, and screentone (halftone dots) replaces the usual grey shimmer and gradient decoration.
+
+### Colour tokens
+
+Define these as CSS variables in `globals.css` and map them in `tailwind.config.js`.
+
+| Token | Hex | Use |
+|---|---|---|
+| `--ink` | `#211D38` | Page background (indigo ink, not black) |
+| `--ink-raised` | `#2C2748` | Inputs, menus, player controls, panels |
+| `--tone` | `#4A4470` | Screentone dots, borders, dividers |
+| `--paper` | `#EDEBF5` | Primary text, primary buttons (paper button with ink text) |
+| `--muted` | `#9C97B8` | Secondary text, metadata |
+| `--fallback-accent` | `#8FA8FF` | Accent when a show has no cover colour; focus rings |
+
+Show accent (`--show`) is set inline per component from `coverImage.color`. Rules:
+- Never use the show colour for body text. Bars, tints, outlines and underlines only.
+- If the colour's relative luminance is below 0.25, lighten it until it reads on `--ink` (write one `readableAccent(hex)` helper and reuse it).
+- No gradient washes, no glassmorphism, no glow effects.
+
+### Typography
+
+Load from Google Fonts via `next/font`.
+
+- **Display: Dela Gothic One**. Heavy, poster-like, made for Japanese titling. Use for page titles, the anime title on the detail page and the homepage spread. Set tight (`letter-spacing: -0.01em`, line-height 1.05).
+- **Body and UI: Zen Kaku Gothic New** (400, 500, 700). A Japanese gothic with good Latin, so native titles from AniList (`title.native`) render in the same family as the English text.
+- Show the native Japanese title under the romaji/English title on detail pages and the homepage spread, in `--muted`. It's real data and part of the identity.
+- Type scale: 14 / 16 / 20 / 28 / 40 / 64 px. Body 16px, line-height 1.6, synopsis max width 68ch.
+- Sentence case everywhere. No all-caps labels, no letter-spaced eyebrow text above headings.
+
+### Signature element: the season spread (homepage)
+
+The homepage opens with **"This season"** laid out as a manga page, not a hero banner with a gradient. 5–7 of the most popular currently airing shows are placed as panels of different sizes (sized by popularity rank) separated by angled gutters, built with CSS grid plus `clip-path: polygon()` on each panel. Each panel shows the AniList banner or cover art, the title in Dela Gothic One, and a thin bar in the show's colour. Clicking a panel opens the detail page.
+
+```
++------------------------+--------+
+|                        |   2    |
+|          1             |-------/
+|                       /  3    |
+|----------------------/--------|
+|    4      |     5      |  6   |
++-----------+------------+------+
+```
+
+On mobile the spread collapses to a 2-column panel stack with the same angled gutters. This is the one bold thing on the site. Everything below it stays calm.
+
+### Below the spread
+
+- Rows: Trending, Top rated, Upcoming. Horizontal scroll with snap, plain left-aligned row titles in Zen Kaku Gothic 700 at 20px. No "View all →" arrows; use a text link "See all".
+- Poster cards: 2:3 cover image with 4px radius, **no card box, no shadow, no background**. Title (2 lines max) and a single metadata line below in `--muted`: e.g. "TV, 12 episodes, 2026". Separate metadata with commas, not middle dots.
+- Hover/focus on a card: a 3px bar in the show colour appears under the image and the score fades in. No scaling, no lifting, no tilt.
+
+### Detail page
+
+- Banner image rendered as a **duotone** in the show colour and `--ink` (CSS `mix-blend-mode` or an SVG filter), instead of the usual black gradient fade.
+- Cover overlaps the banner bottom-left; title in Dela Gothic One, native title below it.
+- Actions: "Add to watchlist" (paper button), "Watch trailer", "Where to watch" (outline buttons). Button text says exactly what happens; no arrows or icons glued to every label.
+- Characters as a simple grid of portraits with names; relations as a horizontal row of poster cards.
+
+### Screentone
+
+- One reusable `Screentone` component/CSS class: a `radial-gradient` dot pattern in `--tone` on `--ink`.
+- Use it for loading skeletons (dots instead of grey shimmer), empty states, image placeholders, and the gutters of the season spread.
+
+### Motion
+
+- One orchestrated moment only: on first homepage load, the season spread panels slide into their gutters in sequence (about 600ms total).
+- Everything else moves only in response to the user: menus opening, watchlist status changing, player controls appearing.
+- No fade-and-slide-up on every section. Respect `prefers-reduced-motion` (spread appears without animation).
+
+### Copy
+
+- Plain, specific, sentence case. "Add to watchlist" → toast "Added to watchlist". "Remove" → "Removed".
+- Empty watchlist: "Your watchlist is empty. Search for a show to start one."
+- Errors say what happened and what to do: "Couldn't load this season's shows. Check your connection and try again."
+
+### Avoid (these make it look AI-generated or template-like)
+
+- Identical rounded cards with soft grey shadows everywhere
+- Purple-to-pink or blue gradient backgrounds and glowing borders
+- Near-black backgrounds with one neon accent
+- All-caps eyebrow labels, `A · B · C` metadata strings, `→` on buttons and links
+- Big stat counters ("10,000+ anime!") and marketing copy
+- Inter, Poppins or Montserrat
+- Icons next to every heading
+
+### Quality floor
+
+Responsive down to 360px, visible keyboard focus (`--fallback-accent` ring), alt text on all images, text contrast at least 4.5:1, works with reduced motion. Check pages visually with screenshots after building them and fix what looks off before moving on.
+
+## Commands
+
+- Client: `cd client && npm run dev` (port 3000)
+- Server: `cd server && npm run dev` (port 5000, nodemon)
+- Recommender: `cd recommender && uvicorn main:app --reload --port 8000`
+
+## Build phases
+
+Work one phase at a time. Finish, test and commit before starting the next.
+
+- [ ] **Phase 1 — Setup**: monorepo folders, Next.js + Tailwind client, Express server skeleton with health route, MongoDB connection, `.env.example` files, design tokens and fonts from the Design system section, Screentone component, Navbar/Footer/layout.
+- [ ] **Phase 2 — Home + detail pages**: AniList service with Redis caching, trending/seasonal/top/upcoming endpoints, homepage carousels and hero, `/anime/[id]` detail page with trailer and where-to-watch links.
+- [ ] **Phase 3 — Search**: search endpoint with filters and pagination, search page with FilterBar and debounced input.
+- [ ] **Phase 4 — Auth + watchlist**: signup/login/logout with JWT cookies, protected routes, watchlist CRUD, profile page with status tabs and progress.
+- [ ] **Phase 5 — Video player**: Video model, upload a few legal test videos as HLS to R2, `/watch/[videoId]` with hls.js, quality switching, resume position.
+- [ ] **Phase 6 — Recommender**: FastAPI service, content-based model on genres, tags, studios and synopsis (TF-IDF or embeddings + cosine similarity), "Because you watched X" and "Similar anime" sections; collaborative filtering from watchlists later.
+- [ ] **Phase 7 — Community + polish + deploy**: comments, ratings, schedule page, loading skeletons, SEO metadata, deploy to Vercel + Render + Atlas.
