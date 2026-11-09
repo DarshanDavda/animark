@@ -13,27 +13,31 @@ import { displayTitle, nativeTitle } from "@/lib/format";
 function Shell({ accent = FALLBACK_ACCENT, panel, children }) {
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:grid-cols-2 sm:gap-10 sm:py-12" style={{ "--show": accent }}>
-      <div className="auth-panel relative h-40 overflow-hidden bg-ink-raised sm:h-auto sm:min-h-[34rem]">{panel}</div>
-      <div className="flex flex-col justify-center sm:px-4">{children}</div>
+      {/* The panel sits in a screentone gutter, like the season spread, so its angled edge reads. */}
+      <Screentone className="h-40 p-1.5 sm:h-auto sm:p-2">
+        <div className="auth-panel relative h-full overflow-hidden bg-ink-raised">{panel}</div>
+      </Screentone>
+      <div className="flex flex-col justify-center sm:px-4 sm:py-10">{children}</div>
     </div>
   );
 }
 
-// The detail-page duotone: grayscale art multiplied onto the show colour mixed
-// with --ink, with an ink layer lifting the blacks.
+// Duotone with more contrast than the detail banner: grayscale art (contrast
+// boosted) multiplied onto the full show colour, so highlights become the
+// accent, and an ink layer lifting the blacks so shadows become --ink.
 function ShowPanel({ show, accent }) {
   const title = displayTitle(show.title);
   const native = nativeTitle(show.title);
   const image = show.coverImage?.extraLarge || show.bannerImage;
   return (
-    <div className="absolute inset-0 isolate" style={{ backgroundColor: `color-mix(in srgb, ${accent} 55%, var(--ink))` }}>
+    <div className="absolute inset-0 isolate" style={{ backgroundColor: accent }}>
       <Image
         src={image}
         alt={`Key art for ${title}`}
         fill
         priority
         sizes="(min-width: 640px) 50vw, 100vw"
-        className="object-cover mix-blend-multiply grayscale"
+        className="object-cover object-top mix-blend-multiply contrast-125 grayscale"
       />
       <div className="absolute inset-0 bg-ink mix-blend-lighten" aria-hidden="true" />
       <div className="absolute inset-x-0 bottom-0">
@@ -59,7 +63,7 @@ async function Content({ mode }) {
   return (
     <Shell
       accent={accent}
-      panel={show ? <ShowPanel show={show} accent={accent} /> : <Screentone className="absolute inset-0" />}
+      panel={show ? <ShowPanel show={show} accent={accent} /> : <Screentone className="absolute inset-0 opacity-60" />}
     >
       <Suspense>
         <AuthForm mode={mode} />
