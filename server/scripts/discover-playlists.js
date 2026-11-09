@@ -1,9 +1,10 @@
 // Finds candidate playlists on the Muse Asia channel and matches them to AniList.
 //
-//   node scripts/discover-playlists.js
+//   node scripts/discover-playlists.js          find and match candidates
+//   node scripts/discover-playlists.js --check  re-check the mapped playlists against the episode rule
 //
-// Writes data/playlist-candidates.json. It never edits official-playlists.json:
-// review the candidates and add the ones you want by hand.
+// Discovery writes data/playlist-candidates.json. Neither mode edits
+// official-playlists.json: review the output and change the mapping by hand.
 
 import "dotenv/config";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -21,6 +22,19 @@ const NOT_A_SERIES =
 // Several seasons in one playlist.
 const MULTI_SEASON =
   /full series|complete (series|collection)|all seasons|seasons?\s*\d+\s*(-|–|to|&|and)\s*\d+|\bs\d+\s*(-|–)\s*s?\d+|\bs1\b.*\bs2\b/i;
+
+// A playlist is a good match for a show when playable episodes are 80% to 100% of
+// AniList's episode count and numbering doesn't run past the season.
+export const MIN_COVERAGE = 0.8;
+
+export function episodeRule(playable, anilistEpisodes, maxEpisodeNumber) {
+  if (!anilistEpisodes) return { ok: false, ratio: null, reason: "AniList has no episode count" };
+  const ratio = playable / anilistEpisodes;
+  if (ratio < MIN_COVERAGE) return { ok: false, ratio, reason: `only ${Math.round(ratio * 100)}% playable` };
+  if (ratio > 1) return { ok: false, ratio, reason: `more playable episodes (${playable}) than AniList lists (${anilistEpisodes})` };
+  if (maxEpisodeNumber > anilistEpisodes) return { ok: false, ratio, reason: `numbering runs to ${maxEpisodeNumber}, past ${anilistEpisodes}` };
+  return { ok: true, ratio, reason: "" };
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const norm = (s) =>
@@ -170,6 +184,13 @@ async function main() {
     if ((i + 1) % 25 === 0) console.log(`  ${i + 1}/${queue.length}`);
   }
 
+  // Mark which candidates meet the full rule (high-confidence title match plus the episode rule).
+  for (const r of candidates) {
+    const e = r.playableEpisodes ? episodeRule(r.playableEpisodes, r.anilistEpisodes, r.maxEpisodeNumber) : null;
+    r.coverage = e?.ratio == null ? null : Math.round(e.ratio * 100) / 100;
+    r.qualifies = r.confidence === "high" && !!e?.ok;
+  }
+
   const output = {
     generatedAt: new Date().toISOString(),
     region: (process.env.WATCH_REGION || "").toUpperCase() || null,
@@ -181,7 +202,37 @@ async function main() {
   console.log(`Wrote ${candidates.length} candidates (high ${by("high")}, medium ${by("medium")}, low ${by("low")}, none ${by("none")})`);
 }
 
-main().catch((err) => {
-  console.error("Discovery failed:", err.message);
+// Re-checks every mapped playlist live (region filter included) against the episode rule.
+async function check() {
+  const mapping = JSON.parse(readFileSync(new URL("../data/official-playlists.json", import.meta.url), "utf8"));
+  const ids = Object.keys(mapping).map(Number);
+  const res = await fetch("https://graphql.anilist.co", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      query: "query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id episodes title { romaji english } } } }",
+      variables: { ids },
+    }),
+  });
+  const body = await res.json();
+  if (!res.ok || body.errors) throw new Error(body.errors?.[0]?.message || `AniList responded with ${res.status}`);
+  const anilist = new Map(body.data.Page.media.map((m) => [m.id, m]));
+
+  const failures = [];
+  for (const id of ids) {
+    const m = anilist.get(id);
+    const { episodes } = await fetchPlaylist(mapping[id]);
+    const max = episodes.length ? Math.max(...episodes.map((e) => e.episode)) : 0;
+    const r = episodeRule(episodes.length, m?.episodes, max);
+    const name = m ? m.title.english || m.title.romaji : "(not on AniList)";
+    console.log(`${r.ok ? "pass" : "FAIL"}  ${String(id).padEnd(7)} ${episodes.length}/${m?.episodes ?? "?"}  ${name}${r.ok ? "" : `  -> ${r.reason}`}`);
+    if (!r.ok) failures.push({ id, name, reason: r.reason });
+  }
+  console.log(`
+${ids.length - failures.length} pass, ${failures.length} fail`);
+}
+
+(process.argv.includes("--check") ? check() : main()).catch((err) => {
+  console.error("Failed:", err.message);
   process.exit(1);
 });

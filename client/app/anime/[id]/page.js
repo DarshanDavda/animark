@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AnimeCard from "@/components/AnimeCard";
+import Carousel from "@/components/Carousel";
 import Notice from "@/components/Notice";
 import Screentone from "@/components/Screentone";
 import TrailerButton from "@/components/TrailerButton";
@@ -181,14 +182,13 @@ async function Detail({ params }) {
       </div>
 
       {a.relations.length > 0 && (
-        <section aria-labelledby="rels" className="mt-10 pb-12">
-          <h2 id="rels" className="mx-auto mb-3 max-w-6xl px-4 text-xl font-bold">Relations</h2>
-          <div className="row-scroll flex snap-x gap-4 overflow-x-auto pb-3 [&>*]:snap-start">
+        <div className="mt-4 pb-6">
+          <Carousel title="Relations">
             {a.relations.map((r) => (
               <AnimeCard key={r.anime.id} anime={r.anime} label={sentenceCase(r.relationType)} />
             ))}
-          </div>
-        </section>
+          </Carousel>
+        </div>
       )}
     </article>
   );

@@ -140,6 +140,19 @@ body {
   padding-left: var(--row-start);
   padding-right: 1rem;
   scroll-padding-left: var(--row-start);
+  /* Rows scroll with the buttons, swipe or trackpad; the native bar is hidden. */
+  scrollbar-width: none;
+}
+
+.row-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Previous/next buttons are for pointer devices; touch screens swipe instead. */
+@media (hover: none) {
+  .row-nav {
+    display: none;
+  }
 }
 
 /* Login and signup: manga panel with an angled edge at the same angle as the season
