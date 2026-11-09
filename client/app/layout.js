@@ -31,7 +31,8 @@ export default function RootLayout({ children }) {
         <ToastProvider>
           <AuthProvider>
             <Navbar />
-            <main className="flex-1">{children}</main>
+            {/* clip: 100vw includes a classic scrollbar, so full-bleed rows can overshoot by a few px */}
+            <main className="flex-1 overflow-x-clip">{children}</main>
             <Footer />
           </AuthProvider>
         </ToastProvider>

@@ -133,19 +133,24 @@ body {
   .spread-caption { padding-bottom: 0; }
 }
 
-/* Scroll rows: start aligned with the max-w-6xl content column (1rem gutter),
-   run to the right edge of the viewport. */
+/* Scroll rows sit inside the centred content column, so they start at its left
+   edge (cards are clipped there, never shown in the margin) and, being wider than
+   the column by half the leftover viewport width, end at the viewport edge. The
+   first visible card after any scroll snaps to the column edge, in line with the title. */
 .row-scroll {
-  --row-start: max(1rem, calc((100% - 72rem) / 2 + 1rem));
-  padding-left: var(--row-start);
+  width: calc(100% + (100vw - 100%) / 2);
   padding-right: 1rem;
-  scroll-padding-left: var(--row-start);
   /* Rows scroll with the buttons, swipe or trackpad; the native bar is hidden. */
   scrollbar-width: none;
 }
 
 .row-scroll::-webkit-scrollbar {
   display: none;
+}
+
+/* The row clips its edges, so keep focus rings inside the card. */
+.row-scroll :focus-visible {
+  outline-offset: -2px;
 }
 
 /* Previous/next buttons are for pointer devices; touch screens swipe instead. */

@@ -45,10 +45,12 @@ function RowSkeleton({ title }) {
   return (
     <section className="py-6" aria-busy="true">
       <h2 className="mx-auto mb-3 max-w-6xl px-4 text-xl font-bold">{title}</h2>
-      <div className="row-scroll flex gap-4 overflow-hidden">
-        {Array.from({ length: 8 }, (_, i) => (
-          <Screentone key={i} className="aspect-[2/3] w-36 shrink-0 rounded-[4px] sm:w-40" />
-        ))}
+      <div className="mx-auto max-w-6xl px-4">
+        <div className="row-scroll flex gap-4 overflow-hidden">
+          {Array.from({ length: 8 }, (_, i) => (
+            <Screentone key={i} className="aspect-[2/3] w-36 shrink-0 rounded-[4px] sm:w-40" />
+          ))}
+        </div>
       </div>
     </section>
   );

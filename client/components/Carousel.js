@@ -77,12 +77,14 @@ export default function Carousel({ title, seeAllHref, children }) {
           </div>
         </div>
       </div>
-      <div
-        ref={scroller}
-        onScroll={update}
-        className="row-scroll flex snap-x snap-proximity gap-4 overflow-x-auto pb-3 [&>*]:snap-start"
-      >
-        {children}
+      <div className="mx-auto max-w-6xl px-4">
+        <div
+          ref={scroller}
+          onScroll={update}
+          className="row-scroll flex snap-x snap-proximity gap-4 overflow-x-auto pb-3 [&>*]:snap-start"
+        >
+          {children}
+        </div>
       </div>
     </section>
   );
