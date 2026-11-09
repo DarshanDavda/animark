@@ -231,3 +231,29 @@ export function getGenres() {
     return data.GenreCollection.filter((g) => g !== "Hentai").sort();
   });
 }
+
+const CARDS_QUERY = `
+  query ($ids: [Int], $perPage: Int) {
+    Page(page: 1, perPage: $perPage) {
+      media(id_in: $ids, type: ANIME, isAdult: false) {
+        ${CARD_FIELDS}
+      }
+    }
+  }
+`;
+
+// Card data for a set of AniList ids (the profile page), 50 per request.
+// Returns a Map of id -> card; ids AniList doesn't return are simply absent.
+export async function getCards(ids) {
+  const unique = [...new Set(ids)].sort((a, b) => a - b);
+  const out = new Map();
+  for (let i = 0; i < unique.length; i += 50) {
+    const chunk = unique.slice(i, i + 50);
+    const cards = await getOrSet(`anilist:cards:${chunk.join(",")}`, 60 * 60, async () => {
+      const data = await query(CARDS_QUERY, { ids: chunk, perPage: chunk.length });
+      return data.Page.media.map(card);
+    });
+    for (const c of cards) out.set(c.id, c);
+  }
+  return out;
+}

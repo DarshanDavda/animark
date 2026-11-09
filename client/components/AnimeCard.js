@@ -6,7 +6,7 @@ import { displayTitle, metaLine, scoreLabel } from "@/lib/format";
 
 // Poster card: no box, no shadow. Hover or focus shows a 3px bar in the
 // show's colour under the image and fades the score in.
-export default function AnimeCard({ anime, label, className = "w-36 shrink-0 sm:w-40" }) {
+export default function AnimeCard({ anime, label, footer, className = "w-36 shrink-0 sm:w-40" }) {
   const title = displayTitle(anime.title);
   const score = scoreLabel(anime.averageScore);
   const meta = metaLine(anime);
@@ -43,6 +43,7 @@ export default function AnimeCard({ anime, label, className = "w-36 shrink-0 sm:
       <h3 className="line-clamp-2 text-base font-medium leading-snug text-paper">{title}</h3>
       {meta && <p className="mt-0.5 text-sm text-muted">{meta}</p>}
       {label && <p className="text-sm text-muted">{label}</p>}
+      {footer}
     </Link>
   );
 }

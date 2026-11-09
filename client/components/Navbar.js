@@ -1,9 +1,9 @@
 import Link from "next/link";
+import NavAuth from "@/components/NavAuth";
 
 const links = [
   { href: "/search", label: "Search" },
   { href: "/schedule", label: "Schedule" },
-  { href: "/profile", label: "Profile" },
 ];
 
 export default function Navbar() {
@@ -24,14 +24,7 @@ export default function Navbar() {
               </Link>
             </li>
           ))}
-          <li>
-            <Link
-              href="/login"
-              className="rounded-sm bg-paper px-3 py-1.5 font-bold text-ink"
-            >
-              Log in
-            </Link>
-          </li>
+          <NavAuth />
         </ul>
       </nav>
     </header>

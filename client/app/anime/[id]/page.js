@@ -6,6 +6,7 @@ import AnimeCard from "@/components/AnimeCard";
 import Notice from "@/components/Notice";
 import Screentone from "@/components/Screentone";
 import TrailerButton from "@/components/TrailerButton";
+import WatchlistControl from "@/components/WatchlistControl";
 import { apiGet, ApiError } from "@/lib/api";
 import { readableAccent } from "@/lib/color";
 import { displayTitle, metaLine, nativeTitle, scoreLabel, sentenceCase, seasonLabel, statusLabel } from "@/lib/format";
@@ -82,9 +83,7 @@ async function Detail({ params }) {
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Link href="/login" className="rounded-sm bg-paper px-4 py-2 font-bold text-ink">
-            Add to watchlist
-          </Link>
+          <WatchlistControl key={a.id} animeId={a.id} episodes={a.episodes} />
           {a.trailerYoutubeId && <TrailerButton youtubeId={a.trailerYoutubeId} title={title} />}
           {a.whereToWatch.length > 0 && (
             <a href="#where-to-watch" className="rounded-sm border border-tone px-4 py-2 font-bold text-paper hover:border-paper">
