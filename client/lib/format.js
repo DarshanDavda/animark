@@ -47,3 +47,7 @@ export function sentenceCase(s) {
   const t = s.replaceAll("_", " ").toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+
+// True when a title has no letters outside Latin script (so it reads in the
+// same family as the rest of the page). Used to hide CJK-only video titles.
+export const isLatinTitle = (s) => !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(s);

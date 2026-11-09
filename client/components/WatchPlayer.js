@@ -7,6 +7,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toaster";
 import Screentone from "@/components/Screentone";
 import { userGet, userSend } from "@/lib/api";
+import { isLatinTitle } from "@/lib/format";
 
 const outlineButton = "rounded-sm border border-tone px-4 py-2 font-bold text-paper hover:border-paper";
 const disabledButton = "rounded-sm border border-tone px-4 py-2 font-bold text-muted opacity-50";
@@ -139,7 +140,7 @@ export default function WatchPlayer({ animeId, title, episodes, current }) {
       <div>
         <Player key={ep.videoId} videoId={ep.videoId} title={ep.title} onEnded={recordProgress} />
         <h2 className="mt-3 text-xl font-bold">Episode {ep.episode}</h2>
-        <p className="text-muted">{ep.title}</p>
+        {isLatinTitle(ep.title) && <p className="text-muted">{ep.title}</p>}
         <div className="mt-3 flex flex-wrap gap-3">
           {prev ? (
             <Link href={href(prev)} className={outlineButton}>
@@ -184,7 +185,7 @@ export default function WatchPlayer({ animeId, title, episodes, current }) {
                   </Screentone>
                   <span className="min-w-0">
                     <span className="block font-bold">Episode {e.episode}</span>
-                    <span className="line-clamp-2 text-sm text-muted">{e.title}</span>
+                    {isLatinTitle(e.title) && <span className="line-clamp-2 text-sm text-muted">{e.title}</span>}
                   </span>
                 </Link>
               </li>

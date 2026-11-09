@@ -85,6 +85,36 @@ async function verifyPlaylist(playlistId) {
   return channels.get(channelId);
 }
 
+// Region the site is watched from (ISO 3166 alpha-2). Videos blocked there are dropped.
+const region = () => (process.env.WATCH_REGION || "").trim().toUpperCase();
+
+// True when the video can be embedded and isn't blocked in `region`.
+export function isPlayable(video, regionCode) {
+  if (video.status?.embeddable === false) return false;
+  const r = video.contentDetails?.regionRestriction;
+  if (r && regionCode) {
+    if (r.blocked?.includes(regionCode)) return false;
+    if (r.allowed && !r.allowed.includes(regionCode)) return false;
+  }
+  return true;
+}
+
+// Ids of the videos that are playable, checked 50 at a time. Videos YouTube
+// doesn't return at all (deleted) count as unplayable.
+async function playableIds(videoIds) {
+  const regionCode = region();
+  const ok = new Set();
+  for (let i = 0; i < videoIds.length; i += 50) {
+    const data = await yt("videos", {
+      part: "status,contentDetails",
+      id: videoIds.slice(i, i + 50).join(","),
+      maxResults: "50",
+    });
+    for (const v of data.items ?? []) if (isPlayable(v, regionCode)) ok.add(v.id);
+  }
+  return ok;
+}
+
 async function fetchPlaylist(playlistId) {
   const channel = await verifyPlaylist(playlistId);
   const items = [];
@@ -106,7 +136,11 @@ async function fetchPlaylist(playlistId) {
     pageToken = data.nextPageToken;
     if (!pageToken) break;
   }
-  return { channel: { id: channel.id, name: channel.name }, episodes: buildEpisodes(items) };
+  const ok = await playableIds(items.map((i) => i.videoId));
+  return {
+    channel: { id: channel.id, name: channel.name },
+    episodes: buildEpisodes(items.filter((i) => ok.has(i.videoId))),
+  };
 }
 
 export const officialIds = () => [...playlists.keys()];
@@ -115,7 +149,8 @@ export const officialIds = () => [...playlists.keys()];
 export async function getEpisodes(anilistId) {
   const playlistId = playlists.get(anilistId);
   if (!playlistId) throw fail("No official free episodes for this show", 404);
-  const result = await getOrSet(`youtube:playlist:${playlistId}`, TTL, () => fetchPlaylist(playlistId));
+  // The region is part of the key so changing WATCH_REGION never serves another region's list.
+  const result = await getOrSet(`youtube:playlist:${region() || "any"}:${playlistId}`, TTL, () => fetchPlaylist(playlistId));
   return { anilistId, ...result };
 }
 
