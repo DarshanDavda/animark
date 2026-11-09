@@ -132,3 +132,12 @@ body {
   .spread-panel-6 { grid-column: 5 / span 2; }
   .spread-caption { padding-bottom: 0; }
 }
+
+/* Scroll rows: start aligned with the max-w-6xl content column (1rem gutter),
+   run to the right edge of the viewport. */
+.row-scroll {
+  --row-start: max(1rem, calc((100% - 72rem) / 2 + 1rem));
+  padding-left: var(--row-start);
+  padding-right: 1rem;
+  scroll-padding-left: var(--row-start);
+}

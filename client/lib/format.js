@@ -26,6 +26,13 @@ export function displayTitle(title) {
   return title?.english || title?.romaji || title?.native || "Untitled";
 }
 
+// The native title, or null when it just repeats the main title (e.g. "DEATH NOTE").
+export function nativeTitle(title) {
+  const native = title?.native;
+  if (!native) return null;
+  return native.trim().toLowerCase() === displayTitle(title).trim().toLowerCase() ? null : native;
+}
+
 // "TV, 12 episodes, 2026": commas, skipping anything unknown.
 export function metaLine(anime) {
   const parts = [formatLabel(anime.format)];

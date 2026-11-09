@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import Screentone from "@/components/Screentone";
 import { readableAccent } from "@/lib/color";
-import { displayTitle } from "@/lib/format";
+import { displayTitle, nativeTitle } from "@/lib/format";
 
 // Module state survives client-side navigation, so the entrance plays once per
 // page load rather than every time the user comes back to the homepage.
@@ -48,8 +48,8 @@ export default function SeasonSpread({ shows }) {
               <span aria-hidden="true" className="block h-[3px] bg-[var(--show)]" />
               <div className="bg-ink px-3 pb-2 pt-1.5">
                 <h3 className="font-display line-clamp-2 text-base md:text-[20px]">{title}</h3>
-                {show.title?.native && (
-                  <p className="truncate text-sm text-muted">{show.title.native}</p>
+                {nativeTitle(show.title) && (
+                  <p className="truncate text-sm text-muted">{nativeTitle(show.title)}</p>
                 )}
               </div>
             </div>

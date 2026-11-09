@@ -8,7 +8,7 @@ import Screentone from "@/components/Screentone";
 import TrailerButton from "@/components/TrailerButton";
 import { apiGet, ApiError } from "@/lib/api";
 import { readableAccent } from "@/lib/color";
-import { displayTitle, metaLine, scoreLabel, sentenceCase, seasonLabel, statusLabel } from "@/lib/format";
+import { displayTitle, metaLine, nativeTitle, scoreLabel, sentenceCase, seasonLabel, statusLabel } from "@/lib/format";
 
 function Skeleton() {
   return <Screentone className="h-72" aria-busy="true" />;
@@ -72,7 +72,7 @@ async function Detail({ params }) {
           </Screentone>
           <div className="min-w-0 pb-1">
             <h1 className="font-display text-[28px] sm:text-[40px]">{title}</h1>
-            {a.title.native && <p className="mt-1 text-muted">{a.title.native}</p>}
+            {nativeTitle(a.title) && <p className="mt-1 text-muted">{nativeTitle(a.title)}</p>}
             <p className="mt-2 text-muted">{metaLine(a)}</p>
           </div>
         </div>
@@ -89,7 +89,7 @@ async function Detail({ params }) {
           )}
         </div>
 
-        <div className="mt-8 grid gap-8 md:grid-cols-[1fr_16rem]">
+        <div className="mt-8 grid gap-8 md:grid-cols-[minmax(0,68ch)_16rem] md:gap-x-10">
           <section aria-labelledby="synopsis">
             <h2 id="synopsis" className="mb-2 text-xl font-bold">Synopsis</h2>
             {a.description ? (
