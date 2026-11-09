@@ -3,11 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-export const GENRES = [
-  "Action", "Adventure", "Comedy", "Drama", "Ecchi", "Fantasy", "Horror", "Mahou Shoujo", "Mecha",
-  "Music", "Mystery", "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller",
-];
-
 const SEASONS = [["WINTER", "Winter"], ["SPRING", "Spring"], ["SUMMER", "Summer"], ["FALL", "Fall"]];
 const FORMATS = [
   ["TV", "TV"], ["TV_SHORT", "TV short"], ["MOVIE", "Movie"], ["SPECIAL", "Special"],
@@ -51,7 +46,8 @@ function Select({ label, name, value, onChange, options }) {
 // Filters live in the URL, so a search can be shared or reloaded. The search
 // box is debounced; the selects apply straight away. Changing anything goes
 // back to page 1.
-export default function FilterBar() {
+export default function FilterBar({ genres = [] }) {
+  const [open, setOpen] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -98,6 +94,12 @@ export default function FilterBar() {
   });
 
   const hasFilters = urlQ || FILTER_KEYS.some((k) => params.get(k)) || params.get("sort");
+  // Shown on the mobile "Filters" button. Counts the selects that are set
+  // (including a non-default sort), not the search box, which is always visible.
+  const activeCount = FILTER_KEYS.filter((k) => params.get(k)).length + (params.get("sort") ? 1 : 0);
+  // Keep an active genre selectable even if the genre list didn't load.
+  const activeGenre = params.get("genre");
+  const genreOptions = (activeGenre && !genres.includes(activeGenre) ? [...genres, activeGenre] : genres).map((g) => [g, g]);
   // With a search term the default order is best match, otherwise popularity.
   const searching = urlQ.trim() !== "";
   const defaultSort = searching ? "" : "POPULARITY_DESC";
@@ -119,8 +121,19 @@ export default function FilterBar() {
         />
       </label>
 
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls="filter-panel"
+        className="text-sm text-paper underline underline-offset-4 sm:hidden"
+      >
+        {activeCount > 0 ? `Filters (${activeCount})` : "Filters"}
+      </button>
+
+      <div id="filter-panel" className={`${open ? "block" : "hidden"} space-y-4 sm:block`}>
       <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Select label="Genre" name="genre" value={params.get("genre") ?? ""} onChange={onSelect} options={GENRES.map((g) => [g, g])} />
+        <Select label="Genre" name="genre" value={params.get("genre") ?? ""} onChange={onSelect} options={genreOptions} />
         <Select label="Year" name="year" value={params.get("year") ?? ""} onChange={onSelect} options={years} />
         <Select label="Season" name="season" value={params.get("season") ?? ""} onChange={onSelect} options={SEASONS} />
         <Select label="Format" name="format" value={params.get("format") ?? ""} onChange={onSelect} options={FORMATS} />
@@ -150,6 +163,7 @@ export default function FilterBar() {
           Clear filters
         </button>
       )}
+      </div>
     </form>
   );
 }

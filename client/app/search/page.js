@@ -27,6 +27,16 @@ function pageHref(filters, page) {
   return qs ? `/search?${qs}` : "/search";
 }
 
+// Genre names come from our API (which gets them from AniList). If that fails
+// the filter bar still works; the genre select just has no options.
+async function Filters() {
+  let genres = [];
+  try {
+    genres = await apiGet("/api/anime/genres");
+  } catch {}
+  return <FilterBar genres={genres} />;
+}
+
 async function Results({ searchParams }) {
   const filters = pick(await searchParams);
   let data;
@@ -90,7 +100,7 @@ export default function SearchPage({ searchParams }) {
     <div className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="font-display mb-6 text-[28px] sm:text-[40px]">Search</h1>
       <Suspense fallback={<Screentone className="h-40 rounded-[4px] border border-tone" aria-busy="true" />}>
-        <FilterBar />
+        <Filters />
       </Suspense>
       <section aria-label="Results" className="mt-8">
         <Suspense fallback={<ResultsSkeleton />}>

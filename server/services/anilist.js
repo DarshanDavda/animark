@@ -222,3 +222,12 @@ export function searchAnime(filters) {
     };
   });
 }
+
+// Genre names for the search filter. Cached for 24 hours.
+export function getGenres() {
+  return getOrSet("anilist:genres", TTL.detail, async () => {
+    const data = await query("{ GenreCollection }", {});
+    // Adult-only genre; adult titles are excluded from every list anyway.
+    return data.GenreCollection.filter((g) => g !== "Hentai").sort();
+  });
+}

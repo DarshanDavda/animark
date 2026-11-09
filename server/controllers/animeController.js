@@ -17,6 +17,7 @@ function handler(fn) {
 
 export const trending = handler(() => anilist.getTrending());
 export const seasonal = handler(() => anilist.getSeasonal());
+export const genres = handler(() => anilist.getGenres());
 export const top = handler(() => anilist.getTop());
 export const upcoming = handler(() => anilist.getUpcoming());
 
@@ -28,10 +29,6 @@ export function detail(req, res, next) {
   return handler(() => anilist.getAnime(id))(req, res, next);
 }
 
-const GENRES = [
-  "Action", "Adventure", "Comedy", "Drama", "Ecchi", "Fantasy", "Horror", "Mahou Shoujo", "Mecha",
-  "Music", "Mystery", "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller",
-];
 const SEASONS = ["WINTER", "SPRING", "SUMMER", "FALL"];
 const FORMATS = ["TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC"];
 const STATUSES = ["RELEASING", "FINISHED", "NOT_YET_RELEASED", "CANCELLED", "HIATUS"];
@@ -50,7 +47,8 @@ export function search(req, res, next) {
   const sortRaw = one(req.query.sort);
 
   const bad = (msg) => res.status(400).json({ error: msg });
-  if (genre && !GENRES.includes(genre)) return bad("Unknown genre");
+  // Genre names come from AniList; here we only check the shape. Unknown names return no results.
+  if (genre && !/^[A-Za-z][A-Za-z -]{0,29}$/.test(genre)) return bad("Unknown genre");
   if (season && !SEASONS.includes(season)) return bad("Unknown season");
   if (format && !FORMATS.includes(format)) return bad("Unknown format");
   if (status && !STATUSES.includes(status)) return bad("Unknown status");
