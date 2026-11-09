@@ -14,11 +14,15 @@ function Skeleton() {
   return <Screentone className="h-72" aria-busy="true" />;
 }
 
-// Banner as a duotone: grayscale art multiplied onto the show colour, with an
-// ink layer lifting the blacks to --ink so it melts into the page.
+// Banner as a duotone: grayscale art multiplied onto the show colour mixed
+// 55% with --ink (so highlights never go pale), with an ink layer lifting the
+// blacks to --ink so it melts into the page.
 function Banner({ src, accent, alt }) {
   return (
-    <div className="relative isolate h-44 overflow-hidden sm:h-64" style={{ backgroundColor: accent }}>
+    <div
+      className="relative isolate h-44 overflow-hidden sm:h-64"
+      style={{ backgroundColor: `color-mix(in srgb, ${accent} 55%, var(--ink))` }}
+    >
       {src ? (
         <Image src={src} alt={alt} fill priority sizes="100vw" className="object-cover mix-blend-multiply grayscale" />
       ) : (
@@ -163,17 +167,18 @@ async function Detail({ params }) {
           </section>
         )}
 
-        {a.relations.length > 0 && (
-          <section aria-labelledby="rels" className="mt-10 pb-12">
-            <h2 id="rels" className="mb-3 text-xl font-bold">Relations</h2>
-            <div className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-3 [&>*]:snap-start">
-              {a.relations.map((r) => (
-                <AnimeCard key={r.anime.id} anime={r.anime} label={sentenceCase(r.relationType)} />
-              ))}
-            </div>
-          </section>
-        )}
       </div>
+
+      {a.relations.length > 0 && (
+        <section aria-labelledby="rels" className="mt-10 pb-12">
+          <h2 id="rels" className="mx-auto mb-3 max-w-6xl px-4 text-xl font-bold">Relations</h2>
+          <div className="row-scroll flex snap-x gap-4 overflow-x-auto pb-3 [&>*]:snap-start">
+            {a.relations.map((r) => (
+              <AnimeCard key={r.anime.id} anime={r.anime} label={sentenceCase(r.relationType)} />
+            ))}
+          </div>
+        </section>
+      )}
     </article>
   );
 }
