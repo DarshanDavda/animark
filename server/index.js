@@ -8,6 +8,7 @@ import healthRoutes from "./routes/health.js";
 import animeRoutes from "./routes/anime.js";
 import authRoutes from "./routes/auth.js";
 import watchlistRoutes from "./routes/watchlist.js";
+import watchRoutes from "./routes/watch.js";
 import { notFound, errorHandler } from "./middleware/errors.js";
 
 const app = express();
@@ -30,6 +31,7 @@ app.use("/api/health", healthRoutes);
 app.use("/api/anime", animeRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/watchlist", watchlistRoutes);
+app.use("/api/watch", watchRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

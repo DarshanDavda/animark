@@ -47,6 +47,8 @@ function Fact({ label, children }) {
 async function Detail({ params }) {
   const { id } = await params;
   let a;
+  // Official free episodes are optional: any failure just hides the button.
+  const officialPromise = apiGet(`/api/watch/${encodeURIComponent(id)}`).catch(() => null);
   try {
     a = await apiGet(`/api/anime/${encodeURIComponent(id)}`);
   } catch (err) {
@@ -58,6 +60,8 @@ async function Detail({ params }) {
     );
   }
 
+  const official = await officialPromise;
+  const firstEpisode = official?.episodes?.[0];
   const title = displayTitle(a.title);
   const accent = readableAccent(a.coverImage?.color);
   const score = scoreLabel(a.averageScore);
@@ -84,6 +88,14 @@ async function Detail({ params }) {
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <WatchlistControl key={a.id} animeId={a.id} episodes={a.episodes} />
+          {firstEpisode && (
+            <Link
+              href={`/watch/${a.id}/${firstEpisode.episode}`}
+              className="rounded-sm border border-tone px-4 py-2 font-bold text-paper hover:border-paper"
+            >
+              Watch free
+            </Link>
+          )}
           {a.trailerYoutubeId && <TrailerButton youtubeId={a.trailerYoutubeId} title={title} />}
           {a.whereToWatch.length > 0 && (
             <a href="#where-to-watch" className="rounded-sm border border-tone px-4 py-2 font-bold text-paper hover:border-paper">

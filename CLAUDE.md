@@ -8,9 +8,11 @@ This project only uses content we have the right to use:
 - Anime metadata and images come from the **AniList** API (Jikan/MyAnimeList as backup).
 - Trailers are **YouTube embeds** using IDs from AniList.
 - "Where to watch" buttons link to **official platforms** (AniList `externalLinks`).
-- The video player streams **only** our own test videos or genuinely public-domain animation stored in our own bucket.
+- Episodes are played **only** through the YouTube IFrame Player API (youtube-nocookie domain), and only for videos in playlists owned by an **official licensed channel** on our whitelist (`server/data/official-channels.json`, e.g. Muse Asia, Ani-One Asia). These channels publish free episodes themselves.
+- We never host, download, re-stream or proxy video. We never hide, cover or alter YouTube's player, branding or ads. If an embed fails, we link to the video on YouTube.
+- The YouTube Data API key (`YOUTUBE_API_KEY`) is used on the server only and never sent to the client.
 
-Never add code that scrapes, embeds, proxies or links to episodes from unofficial/pirate sources or video hosts. If a task seems to require that, stop and ask.
+Never add code that scrapes, embeds, proxies or links to episodes from unofficial/pirate sources or video hosts, and never add a channel to the whitelist or a playlist to the mapping unless the channel is the official, licensed publisher of that show. If a task seems to require that, stop and ask.
 
 ## Repo structure (monorepo)
 
@@ -34,8 +36,8 @@ Never add code that scrapes, embeds, proxies or links to episodes from unofficia
 | Auth | JWT stored in httpOnly cookies, bcrypt for passwords; Google OAuth later |
 | Cache | Redis (Upstash) in the Express server |
 | External data | AniList GraphQL API (`https://graphql.anilist.co`), Jikan as fallback |
-| Video player | hls.js (or Video.js) |
-| Video storage | Cloudflare R2 (HLS segments of legal content only) |
+| Video player | YouTube IFrame Player API (youtube-nocookie) for official free episodes |
+| Episode data | YouTube Data API v3 (server-side, cached 6 hours) |
 | Recommender | Python, FastAPI, scikit-learn, pandas |
 | Deploy | Vercel (client), Render (server + recommender), MongoDB Atlas |
 
@@ -52,7 +54,7 @@ Never add code that scrapes, embeds, proxies or links to episodes from unofficia
 - **WatchlistEntry**: userId, animeId (AniList ID), status (`watching` | `completed` | `plan_to_watch` | `dropped`), progress (episode number), updatedAt. Unique index on (userId, animeId).
 - **Comment**: userId, animeId, episode (optional), text, createdAt
 - **Rating**: userId, animeId, score (1–10). Unique index on (userId, animeId).
-- **Video**: animeId or custom title, episode, hlsUrl, source/licence note (required — must state why we're allowed to host it)
+- No video model: episodes come from the YouTube Data API via the whitelisted playlists in `server/data/official-playlists.json` (AniList ID → playlist ID). Nothing is stored in MongoDB.
 
 ## Pages (client)
 
@@ -61,7 +63,7 @@ Never add code that scrapes, embeds, proxies or links to episodes from unofficia
 | `/` | Home: hero banner, Trending, This Season, Top Rated, Upcoming carousels |
 | `/search` | Search with filters: genre, year, season, format, status, sort |
 | `/anime/[id]` | Detail: banner, cover, synopsis, score, studio, characters, relations, trailer, where-to-watch, add to watchlist |
-| `/watch/[videoId]` | HLS player for legal content, resume playback |
+| `/watch/[anilistId]/[episode]` | YouTube player for official free episodes, episode list, prev/next |
 | `/schedule` | Weekly airing calendar |
 | `/profile` | Watchlist tabs + history |
 | `/login`, `/signup` | Auth |
@@ -77,13 +79,13 @@ Never add code that scrapes, embeds, proxies or links to episodes from unofficia
 - `GET/POST /api/anime/:id/comments`
 - `POST /api/anime/:id/rating`
 - `GET /api/recommendations` (proxies to recommender)
-- `GET /api/videos/:id`
+- `GET /api/watch/available`, `GET /api/watch/:anilistId` (official episode lists)
 
 ## Environment variables
 
 Never commit secrets. Each app has its own git-ignored `.env` and a committed `.env.example`.
 
-- **server/.env**: `PORT`, `MONGODB_URI`, `JWT_SECRET`, `UPSTASH_REDIS_URL`, `UPSTASH_REDIS_TOKEN`, `CLIENT_URL`, `RECOMMENDER_URL`
+- **server/.env**: `PORT`, `MONGODB_URI`, `JWT_SECRET`, `UPSTASH_REDIS_URL`, `UPSTASH_REDIS_TOKEN`, `YOUTUBE_API_KEY`, `CLIENT_URL`, `RECOMMENDER_URL`
 - **client/.env.local**: `NEXT_PUBLIC_API_URL`
 - **recommender/.env**: `MONGODB_URI` (read-only use)
 
@@ -209,6 +211,6 @@ Work one phase at a time. Finish, test and commit before starting the next.
 - [x] **Phase 2 — Home + detail pages**: AniList service with Redis caching, trending/seasonal/top/upcoming endpoints, homepage carousels and hero, `/anime/[id]` detail page with trailer and where-to-watch links.
 - [x] **Phase 3 — Search**: search endpoint with filters and pagination, search page with FilterBar and debounced input.
 - [x] **Phase 4 — Auth + watchlist**: signup/login/logout with JWT cookies, protected routes, watchlist CRUD, profile page with status tabs and progress.
-- [ ] **Phase 5 — Video player**: Video model, upload a few legal test videos as HLS to R2, `/watch/[videoId]` with hls.js, quality switching, resume position.
+- [ ] **Phase 5 — Official free episodes**: whitelist of official YouTube channels and an AniList ID → playlist mapping (server verifies every playlist's channel is whitelisted), YouTube Data API service with 6-hour cache, `/api/watch/*` endpoints, `/watch/[anilistId]/[episode]` page with the IFrame Player API, episode list, prev/next, "This episode can't play here" fallback, watchlist progress updated when an episode ends, "Watch free" button on detail pages and a "Watch free" homepage row.
 - [ ] **Phase 6 — Recommender**: FastAPI service, content-based model on genres, tags, studios and synopsis (TF-IDF or embeddings + cosine similarity), "Because you watched X" and "Similar anime" sections; collaborative filtering from watchlists later.
 - [ ] **Phase 7 — Community + polish + deploy**: comments, ratings, schedule page, loading skeletons, SEO metadata, deploy to Vercel + Render + Atlas. Also: Jikan fallback for AniList failures; per-show tab titles with `generateMetadata`; unknown anime ids return HTTP 404 (currently the not-found page streams with status 200).

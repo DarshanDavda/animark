@@ -31,6 +31,7 @@ async function Row({ title, path, seeAllHref }) {
       </section>
     );
   }
+  if (shows.length === 0) return null; // e.g. no official free episodes right now
   return (
     <Carousel title={title} seeAllHref={seeAllHref}>
       {shows.map((a) => (
@@ -55,6 +56,7 @@ function RowSkeleton({ title }) {
 
 const rows = [
   { title: "Trending", path: "/api/anime/trending", seeAllHref: "/search?sort=TRENDING_DESC" },
+  { title: "Watch free", path: "/api/watch/available" },
   { title: "Top rated", path: "/api/anime/top", seeAllHref: "/search?sort=SCORE_DESC" },
   { title: "Upcoming", path: "/api/anime/upcoming", seeAllHref: "/search?status=NOT_YET_RELEASED&sort=POPULARITY_DESC" },
 ];

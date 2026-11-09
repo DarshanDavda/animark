@@ -4,7 +4,11 @@ const nextConfig = {
   partialPrefetching: true,
   images: {
     // AniList serves all cover, banner and character art from this host.
-    remotePatterns: [{ protocol: "https", hostname: "s4.anilist.co" }],
+    // Episode thumbnails come from YouTube's image host.
+    remotePatterns: [
+      { protocol: "https", hostname: "s4.anilist.co" },
+      { protocol: "https", hostname: "i.ytimg.com" },
+    ],
   },
   turbopack: {
     rules: {
