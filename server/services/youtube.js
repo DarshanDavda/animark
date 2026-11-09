@@ -57,7 +57,11 @@ export function parseEpisode(title) {
 
 const thumb = (t) => (t?.medium || t?.high || t?.default)?.url ?? null;
 
-function buildEpisodes(items) {
+// Videos that mention an episode but aren't one: previews, marathons, compilations, recaps.
+const NOT_AN_EPISODE = /\b(preview|trailer|teaser|pv|marathon|recap|digest|special premiere)\b|complete series|full series/i;
+
+function buildEpisodes(allItems) {
+  const items = allItems.filter((it) => !NOT_AN_EPISODE.test(it.title));
   const parsed = items.map((it, i) => ({ ...it, episode: parseEpisode(it.title), position: i + 1 }));
   const numbered = parsed.filter((e) => e.episode !== null).length;
   let list;
@@ -115,7 +119,7 @@ async function playableIds(videoIds) {
   return ok;
 }
 
-async function fetchPlaylist(playlistId) {
+export async function fetchPlaylist(playlistId) {
   const channel = await verifyPlaylist(playlistId);
   const items = [];
   let pageToken;
@@ -164,4 +168,22 @@ export async function getAvailable() {
       ? [{ anilistId: ids[i], episodeCount: r.value.episodes.length, channel: r.value.channel }]
       : [];
   });
+}
+
+/** Every playlist on a whitelisted channel: [{ id, title, itemCount }]. Used by the discovery script. */
+export async function listChannelPlaylists(channelId) {
+  if (!channels.has(channelId)) throw fail("Channel is not on the official whitelist", 403);
+  const out = [];
+  let pageToken;
+  do {
+    const data = await yt("playlists", {
+      part: "snippet,contentDetails",
+      channelId,
+      maxResults: "50",
+      ...(pageToken && { pageToken }),
+    });
+    for (const p of data.items ?? []) out.push({ id: p.id, title: p.snippet.title, itemCount: p.contentDetails.itemCount });
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+  return out;
 }
