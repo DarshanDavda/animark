@@ -1,13 +1,80 @@
+import { Suspense } from "react";
+import SeasonSpread from "@/components/SeasonSpread";
+import Carousel from "@/components/Carousel";
+import AnimeCard from "@/components/AnimeCard";
 import Screentone from "@/components/Screentone";
+import Notice from "@/components/Notice";
+import { apiGet } from "@/lib/api";
+
+async function Spread() {
+  let shows;
+  try {
+    shows = await apiGet("/api/anime/seasonal");
+  } catch {
+    return <Notice>Couldn&apos;t load this season&apos;s shows. Check your connection and try again.</Notice>;
+  }
+  if (shows.length === 0) return <Notice>No shows are listed for this season yet.</Notice>;
+  return <SeasonSpread shows={shows} />;
+}
+
+async function Row({ title, path, seeAllHref }) {
+  let shows;
+  try {
+    shows = await apiGet(path);
+  } catch {
+    return (
+      <section className="mx-auto max-w-6xl px-4 py-6">
+        <h2 className="mb-3 text-xl font-bold">{title}</h2>
+        <Notice>
+          Couldn&apos;t load {title.toLowerCase()}. Check your connection and try again.
+        </Notice>
+      </section>
+    );
+  }
+  return (
+    <Carousel title={title} seeAllHref={seeAllHref}>
+      {shows.map((a) => (
+        <AnimeCard key={a.id} anime={a} />
+      ))}
+    </Carousel>
+  );
+}
+
+function RowSkeleton({ title }) {
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-6" aria-busy="true">
+      <h2 className="mb-3 text-xl font-bold">{title}</h2>
+      <div className="flex gap-4 overflow-hidden">
+        {Array.from({ length: 8 }, (_, i) => (
+          <Screentone key={i} className="aspect-[2/3] w-36 shrink-0 rounded-[4px] sm:w-40" />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const rows = [
+  { title: "Trending", path: "/api/anime/trending", seeAllHref: "/search?sort=TRENDING_DESC" },
+  { title: "Top rated", path: "/api/anime/top", seeAllHref: "/search?sort=SCORE_DESC" },
+  { title: "Upcoming", path: "/api/anime/upcoming", seeAllHref: "/search?status=NOT_YET_RELEASED" },
+];
 
 export default function Home() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="font-display text-[28px] sm:text-[40px]">This season</h1>
-      <p className="mt-2 text-muted">
-        The season spread arrives in phase 2.
-      </p>
-      <Screentone className="mt-6 h-48 rounded-sm border border-tone" role="img" aria-label="Placeholder for the season spread" />
+    <div className="pb-10">
+      <section aria-labelledby="season" className="mx-auto max-w-6xl px-4 pt-8">
+        <h1 id="season" className="font-display mb-4 text-[28px] sm:text-[40px]">
+          This season
+        </h1>
+        <Suspense fallback={<Screentone className="h-[400px] rounded-[4px] border border-tone" aria-busy="true" />}>
+          <Spread />
+        </Suspense>
+      </section>
+      {rows.map((r) => (
+        <Suspense key={r.title} fallback={<RowSkeleton title={r.title} />}>
+          <Row {...r} />
+        </Suspense>
+      ))}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { connectDB } from "./services/db.js";
 import healthRoutes from "./routes/health.js";
+import animeRoutes from "./routes/anime.js";
 import { notFound, errorHandler } from "./middleware/errors.js";
 
 const app = express();
@@ -16,6 +17,7 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use("/api/health", healthRoutes);
+app.use("/api/anime", animeRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

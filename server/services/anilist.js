@@ -1,0 +1,189 @@
+import { getOrSet } from "./cache.js";
+
+const ENDPOINT = "https://graphql.anilist.co";
+
+const TTL = {
+  list: 60 * 60, // trending, seasonal, top, upcoming: 1 hour
+  detail: 60 * 60 * 24, // anime detail: 24 hours
+};
+
+function upstreamError(message, status = 502) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+async function query(gql, variables, attempt = 0) {
+  let res;
+  try {
+    res = await fetch(ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ query: gql, variables }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new Error("AniList is unreachable");
+  }
+
+  if (res.status === 429 && attempt < 1) {
+    const wait = Math.min(Number(res.headers.get("retry-after")) || 2, 5);
+    await new Promise((r) => setTimeout(r, wait * 1000));
+    return query(gql, variables, attempt + 1);
+  }
+
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || body.errors) {
+    const first = body?.errors?.[0];
+    if (first?.status === 404) throw upstreamError("Anime not found", 404);
+    throw new Error(first?.message || `AniList responded with ${res.status}`);
+  }
+  return body.data;
+}
+
+const CARD_FIELDS = `
+  id
+  title { romaji english native }
+  coverImage { extraLarge large color }
+  bannerImage
+  format
+  episodes
+  seasonYear
+  startDate { year }
+  averageScore
+  popularity
+  status
+  genres
+`;
+
+const LIST_QUERY = `
+  query ($page: Int, $perPage: Int, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int, $status: MediaStatus) {
+    Page(page: $page, perPage: $perPage) {
+      media(type: ANIME, isAdult: false, sort: $sort, season: $season, seasonYear: $seasonYear, status: $status) {
+        ${CARD_FIELDS}
+      }
+    }
+  }
+`;
+
+const DETAIL_QUERY = `
+  query ($id: Int) {
+    Media(id: $id, type: ANIME) {
+      ${CARD_FIELDS}
+      description(asHtml: false)
+      season
+      duration
+      source
+      isAdult
+      synonyms
+      startDate { year month day }
+      nextAiringEpisode { episode airingAt }
+      studios(isMain: true) { nodes { id name } }
+      trailer { id site }
+      externalLinks { site url type color }
+      characters(sort: [ROLE, RELEVANCE], perPage: 12) {
+        edges { role node { id name { full native } image { large } } }
+      }
+      relations {
+        edges {
+          relationType(version: 2)
+          node { ${CARD_FIELDS} type }
+        }
+      }
+    }
+  }
+`;
+
+export function currentSeason(date = new Date()) {
+  const m = date.getUTCMonth(); // 0-11
+  const season = m < 3 ? "WINTER" : m < 6 ? "SPRING" : m < 9 ? "SUMMER" : "FALL";
+  return { season, year: date.getUTCFullYear() };
+}
+
+function clean(text) {
+  if (!text) return null;
+  return text
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function card(m) {
+  return {
+    id: m.id,
+    title: m.title,
+    coverImage: m.coverImage,
+    bannerImage: m.bannerImage,
+    format: m.format,
+    episodes: m.episodes,
+    year: m.seasonYear ?? m.startDate?.year ?? null,
+    averageScore: m.averageScore,
+    popularity: m.popularity,
+    status: m.status,
+    genres: m.genres,
+  };
+}
+
+async function list(key, ttl, variables) {
+  return getOrSet(key, ttl, async () => {
+    const data = await query(LIST_QUERY, { page: 1, perPage: 20, ...variables });
+    return data.Page.media.map(card);
+  });
+}
+
+export const getTrending = () => list("anilist:trending", TTL.list, { sort: ["TRENDING_DESC", "POPULARITY_DESC"] });
+
+export function getSeasonal() {
+  const { season, year } = currentSeason();
+  return list(`anilist:seasonal:${year}:${season}`, TTL.list, {
+    season,
+    seasonYear: year,
+    sort: ["POPULARITY_DESC"],
+  });
+}
+
+export const getTop = () => list("anilist:top", TTL.list, { sort: ["SCORE_DESC"] });
+
+export const getUpcoming = () =>
+  list("anilist:upcoming", TTL.list, { status: "NOT_YET_RELEASED", sort: ["POPULARITY_DESC"] });
+
+export function getAnime(id) {
+  return getOrSet(`anilist:anime:${id}`, TTL.detail, async () => {
+    const { Media: m } = await query(DETAIL_QUERY, { id });
+    if (!m || m.isAdult) throw upstreamError("Anime not found", 404);
+
+    return {
+      ...card(m),
+      description: clean(m.description),
+      season: m.season,
+      duration: m.duration,
+      source: m.source,
+      synonyms: m.synonyms,
+      startDate: m.startDate,
+      nextAiringEpisode: m.nextAiringEpisode,
+      studios: m.studios.nodes,
+      // Only YouTube trailers are embedded.
+      trailerYoutubeId: m.trailer?.site === "youtube" ? m.trailer.id : null,
+      // Only official streaming platforms AniList lists for the show.
+      whereToWatch: m.externalLinks
+        .filter((l) => l.type === "STREAMING")
+        .map((l) => ({ site: l.site, url: l.url, color: l.color })),
+      characters: m.characters.edges.map((e) => ({
+        id: e.node.id,
+        name: e.node.name.full,
+        native: e.node.name.native,
+        image: e.node.image?.large ?? null,
+        role: e.role,
+      })),
+      relations: m.relations.edges
+        .filter((e) => e.node.type === "ANIME")
+        .map((e) => ({ relationType: e.relationType, anime: card(e.node) })),
+    };
+  });
+}

@@ -61,3 +61,74 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Season spread: manga page of panels with angled gutters ---------- */
+.season-spread {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 200px;
+  gap: 6px;
+  padding: 6px;
+  overflow: hidden;
+}
+
+.spread-panel {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--ink-raised);
+  /* mobile: every panel leans the same way */
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+.spread-panel:nth-child(even) {
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%);
+}
+.spread-panel-1 {
+  grid-column: span 2;
+  grid-row: span 2;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), 0 100%);
+}
+
+.spread-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+@media (min-width: 768px) {
+  .season-spread {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: 170px;
+    gap: 8px;
+    padding: 8px;
+  }
+  /* 1 is big (4 cols x 2 rows); 2 and 3 stack to its right; 4, 5, 6 sit below. */
+  .spread-panel-1 { grid-column: 1 / span 4; grid-row: 1 / span 2; clip-path: polygon(0 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
+  .spread-panel-2 { grid-column: 5 / span 2; grid-row: 1; clip-path: polygon(0 0, 100% 0, 100% 100%, 22px 100%); }
+  .spread-panel-3 { grid-column: 5 / span 2; grid-row: 2; clip-path: polygon(22px 0, 100% 12px, 100% 100%, 0 100%); }
+  .spread-panel-4 { grid-column: 1 / span 2; grid-row: 3; clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%); }
+  .spread-panel-5 { grid-column: 3 / span 2; grid-row: 3; clip-path: polygon(20px 0, 100% 0, calc(100% - 20px) 100%, 0 100%); }
+  .spread-panel-6 { grid-column: 5 / span 2; grid-row: 3; clip-path: polygon(20px 0, 100% 0, 100% 100%, 0 100%); }
+}
+
+/* The one orchestrated moment: panels slide into their gutters, ~600ms total. */
+@keyframes panel-in {
+  from { transform: translateX(-28px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.season-spread-animate .spread-panel {
+  animation: panel-in 300ms ease-out both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-spread-animate .spread-panel { animation: none; }
+}
+
+/* Mobile: the sixth panel spans both columns so the stack has no hole. */
+.spread-panel-6 { grid-column: span 2; }
+.spread-caption { padding-bottom: 6px; }
+@media (min-width: 768px) {
+  .spread-panel-6 { grid-column: 5 / span 2; }
+  .spread-caption { padding-bottom: 0; }
+}

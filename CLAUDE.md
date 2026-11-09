@@ -206,7 +206,7 @@ Responsive down to 360px, visible keyboard focus (`--fallback-accent` ring), alt
 Work one phase at a time. Finish, test and commit before starting the next.
 
 - [x] **Phase 1 — Setup**: monorepo folders, Next.js + Tailwind client, Express server skeleton with health route, MongoDB connection, `.env.example` files, design tokens and fonts from the Design system section, Screentone component, Navbar/Footer/layout.
-- [ ] **Phase 2 — Home + detail pages**: AniList service with Redis caching, trending/seasonal/top/upcoming endpoints, homepage carousels and hero, `/anime/[id]` detail page with trailer and where-to-watch links.
+- [x] **Phase 2 — Home + detail pages**: AniList service with Redis caching, trending/seasonal/top/upcoming endpoints, homepage carousels and hero, `/anime/[id]` detail page with trailer and where-to-watch links.
 - [ ] **Phase 3 — Search**: search endpoint with filters and pagination, search page with FilterBar and debounced input.
 - [ ] **Phase 4 — Auth + watchlist**: signup/login/logout with JWT cookies, protected routes, watchlist CRUD, profile page with status tabs and progress.
 - [ ] **Phase 5 — Video player**: Video model, upload a few legal test videos as HLS to R2, `/watch/[videoId]` with hls.js, quality switching, resume position.
