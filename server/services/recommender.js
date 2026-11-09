@@ -40,7 +40,7 @@ async function withCards(results) {
 
 export async function similarTo(animeId, limit = 20) {
   try {
-    const results = await getOrSet(`rec:similar:${animeId}:${limit}`, TTL.similar, async () => (await call(`/similar/${animeId}?limit=${limit}`)).results);
+    const results = await getOrSet(`rec:v2:similar:${animeId}:${limit}`, TTL.similar, async () => (await call(`/similar/${animeId}?limit=${limit}`)).results);
     return await withCards(results);
   } catch (err) {
     console.warn("Recommender unavailable:", err.message);
@@ -48,8 +48,8 @@ export async function similarTo(animeId, limit = 20) {
   }
 }
 
-// `entries` are watchlist rows: { animeId, status, progress }.
-export async function recommendFor(userId, entries, limit = 20) {
+// Shared by the two watchlist-based lists. `entries` are watchlist rows: { animeId, status, progress }.
+async function forWatchlist(kind, path, userId, entries, limit) {
   if (entries.length === 0) return [];
   const items = entries.slice(0, 2000).map((e) => ({ anilist_id: e.animeId, status: e.status, progress: e.progress ?? 0 }));
   const fingerprint = crypto
@@ -58,10 +58,15 @@ export async function recommendFor(userId, entries, limit = 20) {
     .digest("hex")
     .slice(0, 16);
   try {
-    const results = await getOrSet(`rec:user:${userId}:${fingerprint}:${limit}`, TTL.user, async () => (await call("/recommend", { watchlist: items, limit })).results);
+    const results = await getOrSet(`rec:v2:${kind}:${userId}:${fingerprint}:${limit}`, TTL.user, async () => (await call(path, { watchlist: items, limit })).results);
     return await withCards(results);
   } catch (err) {
     console.warn("Recommender unavailable:", err.message);
     return [];
   }
 }
+
+export const recommendFor = (userId, entries, limit = 20) => forWatchlist("user", "/recommend", userId, entries, limit);
+
+// The next sequel to watch for each show the user is watching or has completed.
+export const continueFor = (userId, entries, limit = 20) => forWatchlist("continue", "/continue", userId, entries, limit);

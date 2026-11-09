@@ -1,4 +1,4 @@
-"""The content-based recommender: similar shows, and recommendations from a watchlist."""
+"""The content-based recommender: similar shows, recommendations from a watchlist, and sequels to continue."""
 
 from __future__ import annotations
 
@@ -16,10 +16,18 @@ from .config import (
     META_PATH,
     NEIGHBOURS,
     NEIGHBOURS_PATH,
+    POOL,
+    RELATIONS_PATH,
     STATUS_WEIGHTS,
+    mmr_lambda_from_env,
 )
-from .features import build_features, tag_values
+from .features import build_features
+from .franchise import build_franchises
 from .similarity import top_neighbours
+
+# Which kind of entry stands for a franchise, and which sequel to suggest first.
+FORMAT_PRIORITY = {"TV": 0, "TV_SHORT": 1, "ONA": 2, "MOVIE": 3, "OVA": 4}
+SEEN_STATUSES = {"completed", "watching", "dropped"}
 
 
 @dataclass
@@ -37,21 +45,58 @@ class WatchEntry:
 
 
 class Model:
-    def __init__(self, df: pd.DataFrame, X: sparse.csr_matrix, nb_idx: np.ndarray, nb_scores: np.ndarray, meta: dict | None = None):
+    def __init__(
+        self,
+        df: pd.DataFrame,
+        X: sparse.csr_matrix,
+        nb_idx: np.ndarray,
+        nb_scores: np.ndarray,
+        meta: dict | None = None,
+        edges: pd.DataFrame | None = None,
+        mmr_lambda: float | None = None,
+    ):
         self.df = df.reset_index(drop=True)
         self.X = X.tocsr()
         self.nb_idx = nb_idx
         self.nb_scores = nb_scores
         self.meta = meta or {}
+        self.mmr_lambda = mmr_lambda_from_env() if mmr_lambda is None else mmr_lambda
         self.ids = self.df["id"].to_numpy()
         self.row_of = {int(i): r for r, i in enumerate(self.ids)}
         self.titles = [
             (en or ro or f"Anime {i}") for en, ro, i in zip(self.df["title_english"], self.df["title_romaji"], self.ids)
         ]
         self.genres = [list(g) if g is not None else [] for g in self.df["genres"]]
-        self.studios = [list(s) if s is not None else [] for s in self.df["studios"]]
-        self.tags = [tag_values(t) for t in self.df["tags"]]
         self.episodes = self.df["episodes"].to_numpy()
+
+        # Franchises: connected components over sequel/prequel/side story/... links.
+        by_id = build_franchises(self.ids, edges)
+        self.franchise = np.array([by_id[int(i)] for i in self.ids])
+        members: dict[int, list[int]] = {}
+        for row, f in enumerate(self.franchise):
+            members.setdefault(int(f), []).append(row)
+        self.members = members
+        self.rep = {f: self._main_entry(rows) for f, rows in members.items()}
+        self.sequels: dict[int, list[tuple[int, str]]] = {}
+        if edges is not None and len(edges):
+            for s, t, fmt in edges.loc[edges["type"] == "SEQUEL", ["source", "target", "target_format"]].itertuples(index=False):
+                if fmt in FORMAT_PRIORITY:
+                    self.sequels.setdefault(int(s), []).append((int(t), fmt))
+
+    def _main_entry(self, rows: list[int]) -> int:
+        """The entry that stands for a franchise: a TV series if there is one, the earliest, then the most popular."""
+
+        def key(r: int):
+            fmt = self.df["format"].iloc[r]
+            year = self.df["year"].iloc[r]
+            pop = self.df["popularity"].iloc[r]
+            return (
+                FORMAT_PRIORITY.get(fmt, 9),
+                year if year is not None and not pd.isna(year) else 9999,
+                -(pop if pop is not None and not pd.isna(pop) else 0),
+            )
+
+        return min(rows, key=key)
 
     def __len__(self) -> int:
         return len(self.ids)
@@ -59,32 +104,74 @@ class Model:
     def __contains__(self, anilist_id: int) -> bool:
         return anilist_id in self.row_of
 
-    # ---- reasons ----------------------------------------------------------
+    # ---- ranking: franchise grouping and MMR re-ranking ------------------------
 
-    def reason(self, source_row: int, candidate_row: int) -> str:
-        """'Similar to <source>: shared genres, Studio X' (or shared tags if no genres match)."""
-        cand_genres = set(self.genres[candidate_row])
-        parts = [g for g in self.genres[source_row] if g in cand_genres][:3]
-        if not parts:
-            shared = set(self.tags[source_row]) & set(self.tags[candidate_row])
-            shared = sorted(shared, key=lambda t: -min(self.tags[source_row][t], self.tags[candidate_row][t]))
-            parts = shared[:2]
-        studio = next((s for s in self.studios[source_row] if s in self.studios[candidate_row]), None)
-        if studio:
-            parts.append(f"Studio {studio}")
-        title = self.titles[source_row]
-        return f"Similar to {title}: {', '.join(parts)}" if parts else f"Similar to {title}"
+    def _mmr(self, rows: list[int], relevance: np.ndarray, limit: int, lam: float) -> list[int]:
+        """Indices into `rows`, picked by maximal marginal relevance (lam=1 is plain relevance order)."""
+        n = len(rows)
+        limit = min(limit, n)
+        if lam >= 1.0 or n <= 1:
+            return list(np.argsort(-relevance)[:limit])
+        span = float(relevance.max() - relevance.min())
+        rel = (relevance - relevance.min()) / span if span > 0 else np.ones(n)
+        V = self.X[rows]
+        sim = (V @ V.T).toarray()
+        chosen = [int(np.argmax(rel))]
+        closest = sim[:, chosen[0]].copy()  # similarity to the nearest pick so far
+        while len(chosen) < limit:
+            mmr = lam * rel - (1 - lam) * closest
+            mmr[chosen] = -np.inf
+            nxt = int(np.argmax(mmr))
+            chosen.append(nxt)
+            closest = np.maximum(closest, sim[:, nxt])
+        return chosen
+
+    def _pick(self, scores: np.ndarray, limit: int, lam: float, franchise: bool) -> list[tuple[int, float]]:
+        """[(row, relevance)] best first. `scores` has -inf for rows that must not appear.
+
+        With franchise=True a franchise shows up at most once, as its main entry, scored by its best member.
+        """
+        valid = np.flatnonzero(np.isfinite(scores))
+        if len(valid) == 0 or limit <= 0:
+            return []
+        if len(valid) > POOL:
+            valid = valid[np.argpartition(-scores[valid], POOL)[:POOL]]
+        if franchise:
+            best: dict[int, float] = {}
+            for r in valid:
+                f = int(self.franchise[r])
+                if scores[r] > best.get(f, -np.inf):
+                    best[f] = float(scores[r])
+            rows = [self.rep[f] for f in best]
+            relevance = np.array(list(best.values()), dtype=np.float32)
+        else:
+            rows = [int(r) for r in valid]
+            relevance = scores[valid].astype(np.float32)
+        return [(rows[i], float(relevance[i])) for i in self._mmr(rows, relevance, limit, lam)]
 
     # ---- similar shows ----------------------------------------------------
 
-    def similar(self, anilist_id: int, limit: int = 20) -> list[Result]:
-        """The most similar shows from the precomputed neighbours. Raises KeyError for unknown ids."""
+    def similar(self, anilist_id: int, limit: int = 20, mmr_lambda: float | None = None, franchise: bool = True) -> list[Result]:
+        """Similar shows, never from the show's own franchise, at most one per franchise.
+
+        Raises KeyError for ids that aren't in the catalogue.
+        """
         row = self.row_of[anilist_id]
-        k = max(0, min(limit, self.nb_idx.shape[1]))
-        return [
-            Result(int(self.ids[j]), float(s), self.reason(row, int(j)))
-            for j, s in zip(self.nb_idx[row][:k], self.nb_scores[row][:k])
-        ]
+        lam = self.mmr_lambda if mmr_lambda is None else mmr_lambda
+        own = set(self.members[int(self.franchise[row])]) if franchise else {row}
+
+        # Fast path: the precomputed neighbours. If grouping leaves too few, score the whole catalogue.
+        scores = np.full(len(self), -np.inf, dtype=np.float32)
+        for j, s in zip(self.nb_idx[row], self.nb_scores[row]):
+            if int(j) not in own:
+                scores[j] = s
+        picks = self._pick(scores, limit, lam, franchise)
+        if len(picks) < limit:
+            scores = np.asarray((self.X @ self.X[row].T).todense()).ravel().astype(np.float32)
+            scores[list(own)] = -np.inf
+            picks = self._pick(scores, limit, lam, franchise)
+        reason = f"Similar to {self.titles[row]}"
+        return [Result(int(self.ids[r]), s, reason) for r, s in picks]
 
     # ---- recommendations from a watchlist ----------------------------------
 
@@ -120,31 +207,57 @@ class Model:
         vec = sparse.csr_matrix(np.array([w for _, w in weighted], dtype=np.float32)) @ self.X[rows]
         return vec, weighted, seen
 
-    def recommend(self, entries: list[WatchEntry], limit: int = 20) -> list[Result]:
-        """Shows closest to the user's taste, never ones already on the list."""
+    def recommend(self, entries: list[WatchEntry], limit: int = 20, mmr_lambda: float | None = None, franchise: bool = True) -> list[Result]:
+        """Shows closest to the user's taste. Franchises already on the list never appear; one show per franchise."""
         vec, weighted, seen = self.profile(entries)
         if vec is None:
             return []
         norm = float(np.sqrt(vec.multiply(vec).sum()))
         if norm == 0.0:
             return []
-        scores = np.asarray((self.X @ vec.T).todense()).ravel() / norm
-        scores[list(seen)] = -np.inf
-        limit = max(0, min(limit, len(self) - len(seen)))
-        if limit == 0:
+        lam = self.mmr_lambda if mmr_lambda is None else mmr_lambda
+        scores = np.asarray((self.X @ vec.T).todense()).ravel().astype(np.float32) / norm
+        excluded = set(seen)
+        if franchise:
+            for r in seen:
+                excluded.update(self.members[int(self.franchise[r])])
+        scores[list(excluded)] = -np.inf
+        picks = self._pick(scores, limit, lam, franchise)
+        if not picks:
             return []
-        top = np.argpartition(-scores, limit - 1)[:limit]
-        top = top[np.argsort(-scores[top])]
 
         # Explain each pick by the liked show that pulled it in most.
         liked = [(r, w) for r, w in weighted if w > 0]
         liked_rows = [r for r, _ in liked]
         liked_w = np.array([w for _, w in liked], dtype=np.float32)
-        pull = (self.X[top] @ self.X[liked_rows].T).toarray() * liked_w
-        results = []
-        for t, row in enumerate(top):
-            source = liked_rows[int(np.argmax(pull[t]))]
-            results.append(Result(int(self.ids[row]), float(scores[row]), self.reason(source, int(row))))
+        pull = (self.X[[r for r, _ in picks]] @ self.X[liked_rows].T).toarray() * liked_w
+        return [
+            Result(int(self.ids[r]), s, f"Because you liked {self.titles[liked_rows[int(np.argmax(pull[t]))]]}")
+            for t, (r, s) in enumerate(picks)
+        ]
+
+    # ---- continue the story --------------------------------------------------
+
+    def continue_story(self, entries: list[WatchEntry], limit: int = 20) -> list[Result]:
+        """The next sequel to watch for each show being watched or completed (shows in progress first).
+
+        A sequel already completed, being watched or dropped is skipped; one on plan-to-watch still counts.
+        Sequels outside the catalogue are included, since the link comes from AniList.
+        """
+        done = {e.anilist_id for e in entries if e.status in SEEN_STATUSES}
+        ordered = [e for e in entries if e.status == "watching"] + [e for e in entries if e.status == "completed"]
+        results: list[Result] = []
+        used: set[int] = set()
+        for e in ordered:
+            options = [(t, fmt) for t, fmt in self.sequels.get(e.anilist_id, []) if t not in done and t not in used]
+            if not options:
+                continue
+            target = min(options, key=lambda o: FORMAT_PRIORITY[o[1]])[0]
+            used.add(target)
+            title = self.titles[self.row_of[e.anilist_id]]
+            results.append(Result(target, 1.0, f"Sequel to {title}"))
+            if len(results) >= limit:
+                break
         return results
 
     # ---- saving and loading -------------------------------------------------
@@ -162,12 +275,23 @@ class Model:
         if not np.array_equal(nb["ids"], df["id"].to_numpy()):
             raise RuntimeError("Model files don't match the catalogue. Run build_model.py again.")
         meta = json.loads(META_PATH.read_text(encoding="utf-8")) if META_PATH.exists() else {}
-        return cls(df, X, nb["idx"], nb["scores"], meta)
+        edges = pd.read_parquet(RELATIONS_PATH) if RELATIONS_PATH.exists() else None
+        return cls(df, X, nb["idx"], nb["scores"], meta, edges)
 
     @classmethod
-    def build(cls, df: pd.DataFrame, weights: dict[str, float] | None = None, neighbours: int = NEIGHBOURS) -> "Model":
+    def build(
+        cls,
+        df: pd.DataFrame,
+        weights: dict[str, float] | None = None,
+        neighbours: int = NEIGHBOURS,
+        edges: pd.DataFrame | None = None,
+        mmr_lambda: float | None = None,
+    ) -> "Model":
         weights = {**DEFAULT_WEIGHTS, **(weights or {})}
         df = df.reset_index(drop=True)
         X = build_features(df, weights)
         idx, scores = top_neighbours(X, neighbours)
-        return cls(df, X, idx, scores, {"weights": weights, "shows": len(df), "features": int(X.shape[1]), "neighbours": int(idx.shape[1])})
+        meta = {"weights": weights, "shows": len(df), "features": int(X.shape[1]), "neighbours": int(idx.shape[1])}
+        model = cls(df, X, idx, scores, meta, edges, mmr_lambda)
+        model.meta["franchises"] = len(model.members)
+        return model

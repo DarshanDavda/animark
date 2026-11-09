@@ -42,7 +42,11 @@ export default function AnimeCard({ anime, label, footer, className = "w-36 shri
       </div>
       <h3 className="line-clamp-2 text-base font-medium leading-snug text-paper">{title}</h3>
       {meta && <p className="mt-0.5 text-sm text-muted">{meta}</p>}
-      {label && <p className="line-clamp-4 text-sm text-muted">{label}</p>}
+      {label && (
+        <p className="line-clamp-1 text-sm text-muted" title={label}>
+          {label}
+        </p>
+      )}
       {footer}
     </Link>
   );

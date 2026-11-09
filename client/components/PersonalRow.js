@@ -6,10 +6,11 @@ import Carousel from "@/components/Carousel";
 import { useAuth } from "@/components/AuthProvider";
 import { userGet } from "@/lib/api";
 
-// "Recommended for you" on the homepage, for logged-in users only. It renders
+// A homepage row built from the logged-in user's watchlist ("Recommended for you",
+// "Continue the story"), with the reason in muted text under each card. It renders
 // nothing while loading, when logged out, with an empty watchlist, or when the
 // recommender is unavailable (the server returns an empty list then).
-export default function RecommendedRow() {
+export default function PersonalRow({ title, path }) {
   const { user, expire } = useAuth();
   const userId = user?.id;
   const [state, setState] = useState({ userId: null, shows: [] });
@@ -17,7 +18,7 @@ export default function RecommendedRow() {
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    userGet("/api/recommendations")
+    userGet(path)
       .then((shows) => !cancelled && setState({ userId, shows }))
       .catch((err) => {
         expire(err);
@@ -26,11 +27,11 @@ export default function RecommendedRow() {
     return () => {
       cancelled = true;
     };
-  }, [userId, expire]);
+  }, [userId, path, expire]);
 
   if (!userId || state.userId !== userId || state.shows.length === 0) return null;
   return (
-    <Carousel title="Recommended for you">
+    <Carousel title={title}>
       {state.shows.map((a) => (
         <AnimeCard key={a.id} anime={a} label={a.reason} />
       ))}

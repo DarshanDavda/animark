@@ -57,3 +57,26 @@ def test_no_model_gives_503(monkeypatch):
     with TestClient(create_app(None)) as c:
         assert c.get("/similar/1").status_code == 503
         assert c.get("/health").json()["status"] == "no_model"
+
+
+def test_continue(client):
+    body = {"watchlist": [{"anilist_id": 1, "status": "completed", "progress": 12}]}
+    res = client.post("/continue", json=body)
+    assert res.status_code == 200
+    assert res.json()["results"] == [{"anilist_id": 2, "score": 1.0, "reason": "Sequel to Psychic Fighter 1"}]
+
+
+def test_continue_validates_input(client):
+    assert client.post("/continue", json={"watchlist": [{"anilist_id": 1, "status": "x"}]}).status_code == 422
+    assert client.post("/continue", json={}).status_code == 422
+
+
+def test_similar_leaves_out_the_shows_own_franchise(client):
+    got = [r["anilist_id"] for r in client.get("/similar/1?limit=8").json()["results"]]
+    assert 2 not in got and 1 not in got
+
+
+def test_mmr_lambda_is_validated(client):
+    assert client.get("/similar/1?mmr_lambda=1.5").status_code == 422
+    assert client.post("/recommend", json={"watchlist": [], "mmr_lambda": -0.1}).status_code == 422
+    assert client.get("/similar/1?mmr_lambda=0.5").status_code == 200

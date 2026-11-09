@@ -7,6 +7,17 @@ from rec.model import Model, WatchEntry
 from rec.similarity import top_neighbours
 
 
+def ids(results):
+    return [r.anilist_id for r in results]
+
+
+def score(results, i):
+    return next(r.score for r in results if r.anilist_id == i)
+
+
+# ---- features and neighbours -------------------------------------------------
+
+
 def test_clean_description_strips_html_credits_and_notes():
     raw = "A <b>boy</b> &amp; his dog.<br> (Source: Crunchyroll)\nNote: Includes a bonus episode."
     assert clean_description(raw) == "a boy & his dog."
@@ -48,15 +59,45 @@ def test_top_neighbours_caps_k_to_catalogue_size(model):
     assert idx.shape == (12, 11)
 
 
-def test_similar_returns_the_same_cluster_first(model):
-    results = model.similar(1, limit=3)
-    assert {r.anilist_id for r in results} == {2, 3, 4}
-    assert all(r.anilist_id != 1 for r in results)
+# ---- franchises --------------------------------------------------------------
 
 
-def test_similar_reason_names_source_and_shared_features(model):
-    reason = model.similar(1, limit=1)[0].reason
-    assert reason == "Similar to Psychic Fighter 1: Action, Supernatural, Studio Bones"
+def test_franchise_grouping(model):
+    f = lambda i: model.franchise[model.row_of[i]]  # noqa: E731
+    assert f(1) == f(2) and f(3) == f(4) and f(5) == f(6)
+    assert len({f(1), f(3), f(5)}) == 3
+    # ADAPTATION and CHARACTER links don't group
+    assert f(10) != f(11) and f(9) != f(12)
+    assert len(model.members) == 9
+
+
+def test_main_entry_prefers_tv_over_movie(model):
+    assert model.ids[model.rep[model.franchise[model.row_of[4]]]] == 3
+
+
+# ---- similar -----------------------------------------------------------------
+
+
+def test_similar_excludes_own_franchise_and_one_per_franchise(model):
+    results = model.similar(1, limit=6)
+    got = ids(results)
+    assert 1 not in got and 2 not in got  # the show and its sequel
+    franchises = [model.franchise[model.row_of[i]] for i in got]
+    assert len(franchises) == len(set(franchises))
+    assert 3 in got and 4 not in got  # {3, 4} appears once, as its TV entry
+
+
+def test_similar_can_keep_the_franchise_when_asked(model):
+    assert model.similar(1, limit=3, franchise=False)[0].anilist_id == 2
+
+
+def test_similar_reason_is_short(model):
+    assert model.similar(1, limit=1)[0].reason == "Similar to Psychic Fighter 1"
+
+
+def test_similar_falls_back_when_neighbours_are_used_up(model):
+    # only 5 neighbours are stored, but 8 other franchises exist
+    assert len(model.similar(9, limit=8)) == 8
 
 
 def test_similar_unknown_id_raises(model):
@@ -64,31 +105,48 @@ def test_similar_unknown_id_raises(model):
         model.similar(999)
 
 
-def test_recommend_excludes_everything_on_the_list(model):
-    entries = [WatchEntry(1, "completed", 12), WatchEntry(2, "plan_to_watch"), WatchEntry(9, "dropped", 1)]
-    ids = {r.anilist_id for r in model.recommend(entries, limit=11)}
-    assert not ids & {1, 2, 9}
+# ---- recommend ---------------------------------------------------------------
 
 
-def test_recommend_follows_taste(model):
-    top = model.recommend([WatchEntry(1, "completed", 12), WatchEntry(2, "completed", 12)], limit=2)
-    assert {r.anilist_id for r in top} == {3, 4}
-    assert top[0].reason.startswith("Similar to Psychic Fighter")
+def test_recommend_excludes_every_franchise_on_the_list(model):
+    entries = [WatchEntry(1, "completed", 12), WatchEntry(5, "plan_to_watch"), WatchEntry(9, "dropped", 1)]
+    got = set(ids(model.recommend(entries, limit=11)))
+    assert not got & {1, 2, 5, 6, 9}
+
+
+def test_recommend_returns_one_show_per_franchise(model):
+    got = ids(model.recommend([WatchEntry(9, "completed", 12)], limit=11))
+    franchises = [model.franchise[model.row_of[i]] for i in got]
+    assert len(franchises) == len(set(franchises))
+    assert 4 not in got  # the movie is represented by its TV entry (3)
+
+
+def test_recommend_follows_taste_with_a_short_reason(model):
+    top = model.recommend([WatchEntry(5, "completed", 12), WatchEntry(7, "completed", 12)], limit=1, mmr_lambda=1.0)
+    assert ids(top) == [8]
+    assert top[0].reason in ("Because you liked School Romance 5", "Because you liked School Romance 7")
+
+
+def test_mmr_lambda_trades_relevance_for_variety(model):
+    liked = [WatchEntry(5, "completed", 12)]
+    pure = ids(model.recommend(liked, limit=2, mmr_lambda=1.0))
+    varied = ids(model.recommend(liked, limit=2, mmr_lambda=0.2))
+    assert set(pure) == {7, 8}  # the other romance franchises
+    assert varied[0] in {7, 8} and varied[1] not in {7, 8}  # the second pick moves away from the first
 
 
 def test_dropped_pushes_away(model):
     liked = [WatchEntry(1, "completed", 12)]
-    base = {r.anilist_id: r.score for r in model.recommend(liked, limit=11)}
-    with_drop = {r.anilist_id: r.score for r in model.recommend(liked + [WatchEntry(5, "dropped", 1)], limit=11)}
-    assert with_drop[6] < base[6]  # 6 resembles the dropped romance, so it scores lower
-    assert with_drop[6] < 0  # and ends up pushed away rather than just unmatched
+    base = score(model.recommend(liked, limit=11), 7)
+    with_drop = score(model.recommend(liked + [WatchEntry(5, "dropped", 1)], limit=11), 7)
+    assert with_drop < base  # 7 resembles the dropped romance
+    assert with_drop < 0
 
 
 def test_plan_to_watch_counts_less_than_completed(model):
     plan = model.recommend([WatchEntry(1, "completed", 12), WatchEntry(5, "plan_to_watch")], limit=11)
     done = model.recommend([WatchEntry(1, "completed", 12), WatchEntry(5, "completed", 12)], limit=11)
-    score = lambda res, i: next(r.score for r in res if r.anilist_id == i)
-    assert 0 < score(plan, 6) < score(done, 6)
+    assert 0 < score(plan, 7) < score(done, 7)
 
 
 def test_recommend_needs_something_liked(model):
@@ -103,6 +161,37 @@ def test_progress_scales_watching_and_dropped(model):
     assert model.entry_weight(WatchEntry(1, "dropped", 11), row) > model.entry_weight(WatchEntry(1, "dropped", 1), row)
 
 
+# ---- continue the story -------------------------------------------------------
+
+
+def test_continue_suggests_the_sequel(model):
+    results = model.continue_story([WatchEntry(1, "completed", 12)])
+    assert [(r.anilist_id, r.reason) for r in results] == [(2, "Sequel to Psychic Fighter 1")]
+
+
+def test_continue_skips_sequels_already_seen(model):
+    assert model.continue_story([WatchEntry(1, "completed", 12), WatchEntry(2, "completed", 12)]) == []
+    assert model.continue_story([WatchEntry(1, "completed", 12), WatchEntry(2, "dropped", 2)]) == []
+    assert ids(model.continue_story([WatchEntry(1, "completed", 12), WatchEntry(2, "plan_to_watch")])) == [2]
+
+
+def test_continue_puts_shows_in_progress_first_and_ignores_other_statuses(model):
+    entries = [WatchEntry(1, "completed", 12), WatchEntry(5, "watching", 3), WatchEntry(7, "plan_to_watch"), WatchEntry(8, "dropped", 1)]
+    assert ids(model.continue_story(entries)) == [6, 2]
+
+
+def test_continue_includes_sequels_outside_the_catalogue(model):
+    assert ids(model.continue_story([WatchEntry(7, "completed", 12)])) == [99]
+
+
+def test_continue_respects_limit(model):
+    entries = [WatchEntry(1, "completed", 12), WatchEntry(5, "completed", 12)]
+    assert len(model.continue_story(entries, limit=1)) == 1
+
+
+# ---- saving ------------------------------------------------------------------
+
+
 def test_save_and_load_roundtrip(catalogue, tmp_path, monkeypatch):
     import rec.model as m
 
@@ -110,8 +199,9 @@ def test_save_and_load_roundtrip(catalogue, tmp_path, monkeypatch):
     monkeypatch.setattr(m, "NEIGHBOURS_PATH", tmp_path / "n.npz")
     monkeypatch.setattr(m, "META_PATH", tmp_path / "m.json")
     monkeypatch.setattr(m, "CATALOGUE_PATH", tmp_path / "c.parquet")
+    monkeypatch.setattr(m, "RELATIONS_PATH", tmp_path / "r.parquet")  # absent: every show is its own franchise
     catalogue.to_parquet(tmp_path / "c.parquet")
     built = Model.build(catalogue, neighbours=5)
     built.save()
     loaded = Model.load()
-    assert [r.anilist_id for r in loaded.similar(1, 3)] == [r.anilist_id for r in built.similar(1, 3)]
+    assert ids(loaded.similar(1, 3)) == ids(built.similar(1, 3))

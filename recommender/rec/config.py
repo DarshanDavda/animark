@@ -11,6 +11,7 @@ CATALOGUE_PATH = DATA_DIR / "catalogue.parquet"
 FEATURES_PATH = DATA_DIR / "features.npz"
 NEIGHBOURS_PATH = DATA_DIR / "neighbours.npz"
 META_PATH = DATA_DIR / "model.json"
+RELATIONS_PATH = DATA_DIR / "relations.parquet"
 
 GROUPS = ("genres", "tags", "studios", "description")
 
@@ -18,6 +19,10 @@ GROUPS = ("genres", "tags", "studios", "description")
 DEFAULT_WEIGHTS = {"genres": 0.30, "tags": 0.30, "studios": 0.10, "description": 0.30}
 
 NEIGHBOURS = 50  # top neighbours precomputed per show
+POOL = 200  # candidate shows considered before franchise grouping and re-ranking
+
+# MMR re-ranking: 1.0 = relevance only, lower = more variety. Override with MMR_LAMBDA.
+DEFAULT_MMR_LAMBDA = 0.7
 MIN_TAG_RANK = 20  # AniList tag ranks are percentages; weaker tags are noise
 
 # How much each watchlist status moves the user profile. "watching" and
@@ -42,3 +47,10 @@ def parse_weights(text: str | None) -> dict[str, float]:
 
 def weights_from_env() -> dict[str, float]:
     return parse_weights(os.environ.get("FEATURE_WEIGHTS"))
+
+
+def mmr_lambda_from_env() -> float:
+    value = float(os.environ.get("MMR_LAMBDA", DEFAULT_MMR_LAMBDA))
+    if not 0.0 <= value <= 1.0:
+        raise ValueError("MMR_LAMBDA must be between 0 and 1")
+    return value

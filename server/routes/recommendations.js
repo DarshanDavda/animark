@@ -5,15 +5,18 @@ import * as recommender from "../services/recommender.js";
 
 const router = Router();
 
-// Recommendations from the logged-in user's own watchlist. An empty list means
+// Lists built from the logged-in user's own watchlist. An empty list means
 // "nothing to show" (empty watchlist, or the recommender is unavailable).
-router.get("/", requireAuth, async (req, res, next) => {
+const forUser = (build) => async (req, res, next) => {
   try {
     const entries = await WatchlistEntry.find({ userId: req.user._id }).select("animeId status progress").lean();
-    res.json(await recommender.recommendFor(String(req.user._id), entries));
+    res.json(await build(String(req.user._id), entries));
   } catch (err) {
     next(err);
   }
-});
+};
+
+router.get("/", requireAuth, forUser(recommender.recommendFor));
+router.get("/continue", requireAuth, forUser(recommender.continueFor));
 
 export default router;

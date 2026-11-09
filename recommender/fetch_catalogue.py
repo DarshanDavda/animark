@@ -53,11 +53,11 @@ def log(message: str) -> None:
     print(message, flush=True)
 
 
-def fetch_page(client: httpx.Client, page: int) -> dict:
-    """One page of results, retrying rate limits and dropped connections."""
+def post(client: httpx.Client, query: str, variables: dict) -> dict:
+    """One AniList GraphQL call, retrying rate limits and dropped connections. Returns the data."""
     for attempt in range(6):
         try:
-            res = client.post(ENDPOINT, json={"query": QUERY, "variables": {"page": page, "perPage": PER_PAGE}})
+            res = client.post(ENDPOINT, json={"query": query, "variables": variables})
         except httpx.TransportError as err:
             wait = 10 * (attempt + 1)
             log(f"  network error ({type(err).__name__}); retrying in {wait}s")
@@ -73,9 +73,13 @@ def fetch_page(client: httpx.Client, page: int) -> dict:
             continue
         body = res.json()
         if res.status_code != 200 or body.get("errors"):
-            raise RuntimeError(f"AniList error: {body.get('errors') or res.status_code}")
-        return body["data"]["Page"]
-    raise RuntimeError(f"Gave up on page {page} after repeated failures")
+            raise RuntimeError(f"AniList error: {body.get("errors") or res.status_code}")
+        return body["data"]
+    raise RuntimeError("Gave up after repeated failures")
+
+
+def fetch_page(client: httpx.Client, page: int) -> dict:
+    return post(client, QUERY, {"page": page, "perPage": PER_PAGE})["Page"]
 
 
 def completed_pages() -> tuple[int, bool]:

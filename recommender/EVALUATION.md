@@ -4,31 +4,55 @@ Generated 2026-11-09 by `python evaluate.py --users 1000 --seed 7 --clusters 12`
 
 ## Setup
 
-- Catalogue: 5000 popular non-adult anime from AniList.
+- Catalogue: 5000 popular non-adult anime from AniList, grouped into 2831 franchises (connected components over SEQUEL, PREQUEL, PARENT, SIDE_STORY, SPIN_OFF, ALTERNATIVE and SUMMARY links; the largest has 48 entries).
 - 1000 synthetic users, each built from one of 12 genre clusters (k-means on genres): 10 completed and 2 watching shows from the cluster, 3 plan-to-watch from anywhere, 2 dropped from other clusters.
-- One more completed show from the same cluster is held out. A hit means the held-out show is in the top N recommendations (never counting shows already on the list).
-- Genre diversity is for the top 10: mean pairwise genre distance (1 minus Jaccard overlap, higher means more varied) and the average number of distinct genres.
-- Seed 7. Hit rate@10 shows a 95% Wilson interval.
+- One more completed show from the same cluster is held out, and nothing from its franchise is on the watchlist.
+- **Hit rate@10 (franchise)**: the held-out show's franchise is among the top 10. This is the headline number because, after grouping, a franchise is represented by its main TV entry. **Exact show** counts only the held-out entry itself.
+- Genre distance is the mean pairwise genre distance (1 minus Jaccard overlap, higher is more varied) within the top 10, with the average number of distinct genres. Distinct franchises is how many different franchises the 10 results come from.
+- Seed 7. Intervals are 95% Wilson intervals.
 
-## Results
+## Before and after franchise grouping and MMR
 
-| Model | Hit rate@10 (95% interval) | Hit rate@20 | Hit rate@50 | Genre distance | Distinct genres |
+| Model | Hit rate@10, franchise (95% interval) | Hit rate@10, exact show | Genre distance | Distinct genres | Distinct franchises |
 |---|---|---|---|---|---|
-| Random | 0.4% (0.2% to 1.0%) | 0.5% | 1.3% | 0.82 | 12.8 |
-| Most popular | 0.9% (0.5% to 1.7%) | 1.7% | 3.2% | 0.66 | 10.9 |
-| Genres only | 2.4% (1.6% to 3.5%) | 5.6% | 14.0% | 0.03 | 3.1 |
-| Description only | 2.9% (2.0% to 4.1%) | 4.3% | 6.9% | 0.64 | 9.6 |
-| Genres + tags | 3.7% (2.7% to 5.1%) | 7.0% | 16.4% | 0.16 | 4.1 |
-| Genres + tags + studios | 4.2% (3.1% to 5.6%) | 6.3% | 16.9% | 0.21 | 4.6 |
-| Full model (default weights) | 4.6% (3.5% to 6.1%) | 6.7% | 16.7% | 0.19 | 4.5 |
+| Before: no franchise handling, no MMR | 5.1% (3.9% to 6.6%) | 2.7% | 0.19 | 4.4 | 6.9 |
+| Franchise grouping only | 9.9% (8.2% to 11.9%) | 3.9% | 0.26 | 5.5 | 10.0 |
+| Franchise grouping + MMR (lambda 0.7), after | 9.7% (8.0% to 11.7%) | 3.5% | 0.28 | 5.8 | 10.0 |
 
-The full model's hit rate@10 is **4.6%**, about **5.1x** the most-popular baseline (0.9%) and far above random (0.4%).
+Franchise-level hit rate@10 goes from **5.1%** to **9.7%**, genre distance from **0.19** to **0.28**, and the top 10 now comes from **10.0** different franchises instead of 6.9.
 
-## Caveats
+### MMR lambda
 
-- Absolute hit rates are low by design: a taste cluster holds hundreds of shows that would all be reasonable picks, and only one specific show is held out. Compare each row with the baselines rather than with 100%.
-- The top 10 is fairly genre-homogeneous for the content models (genre distance well below random's), which is what a content-based model does. Adding a diversity re-ranking step is a possible next improvement.
+Lambda 1.0 is pure relevance; lower values trade relevance for variety. The default is 0.7, set with the `MMR_LAMBDA` environment variable or per request.
+
+| Model | Hit rate@10, franchise (95% interval) | Hit rate@10, exact show | Genre distance | Distinct genres | Distinct franchises |
+|---|---|---|---|---|---|
+| Franchise grouping only (lambda 1.0) | 9.9% (8.2% to 11.9%) | 3.9% | 0.26 | 5.5 | 10.0 |
+| Franchise grouping + MMR, lambda 0.9 | 9.9% (8.2% to 11.9%) | 4.0% | 0.26 | 5.6 | 10.0 |
+| Franchise grouping + MMR, lambda 0.5 | 10.5% (8.7% to 12.6%) | 4.1% | 0.32 | 6.5 | 10.0 |
+| Franchise grouping + MMR, lambda 0.3 | 11.3% (9.5% to 13.4%) | 4.0% | 0.44 | 8.2 | 10.0 |
+| Franchise grouping + MMR, lambda 0.7 (default) | 9.7% (8.0% to 11.7%) | 3.5% | 0.28 | 5.8 | 10.0 |
+
+## Baselines and feature groups
+
+| Model | Hit rate@10, franchise (95% interval) | Hit rate@10, exact show | Genre distance | Distinct genres | Distinct franchises |
+|---|---|---|---|---|---|
+| Random | 1.0% (0.5% to 1.8%) | 0.1% | 0.82 | 12.8 | 10.0 |
+| Most popular | 3.5% (2.5% to 4.8%) | 1.0% | 0.66 | 11.0 | 9.0 |
+| Genres only (franchise grouping + MMR 0.7) | 9.4% (7.7% to 11.4%) | 2.7% | 0.42 | 8.1 | 10.0 |
+| Description only (franchise grouping + MMR 0.7) | 2.7% (1.9% to 3.9%) | 0.6% | 0.73 | 10.9 | 10.0 |
+| Genres + tags (franchise grouping + MMR 0.7) | 10.6% (8.8% to 12.7%) | 4.2% | 0.29 | 6.0 | 10.0 |
+| Genres + tags + studios (franchise grouping + MMR 0.7) | 10.2% (8.5% to 12.2%) | 3.8% | 0.33 | 6.4 | 10.0 |
+| All four groups (default weights) (franchise grouping + MMR 0.7) | 9.7% (8.0% to 11.7%) | 3.5% | 0.28 | 5.8 | 10.0 |
+
+The default model's franchise-level hit rate@10 is **9.7%**, about **2.8x** the most-popular baseline (3.5%) and far above random (1.0%).
+
+## Notes and caveats
+
+- **Earlier numbers are not comparable.** The first version of this report (4.6% hit rate@10 for the full model) counted the exact show and allowed the held-out show's sequels to sit on the watchlist, which made it easy to find. This report removes that leak, so its 'before' row is lower than the old figure.
+- Absolute hit rates are low by design: a taste cluster holds hundreds of equally reasonable shows and only one is held out. Compare each row with the baselines rather than with 100%.
 - The profiles are synthetic and built from genre clusters, so models that use genres are favoured by construction, especially the genres-only row. Read the table as 'does the model recover a held-out show of the same taste', not as proof that real users would like the results.
 - Held-out shows are sampled by popularity, which also helps the most-popular baseline.
-- Sequels and spin-offs of watched shows can appear in the results (their descriptions and tags are near-identical). That is reasonable for 'similar', but it can inflate hits when a franchise has several entries in one cluster.
+- Most of the improvement comes from franchise grouping: the old top 10 spent slots on several entries of one franchise. MMR at the default lambda of 0.7 changes the hit rate by less than the interval width while raising genre distance a little; lower lambda raised both here, because each simulated user likes a whole genre cluster and variety within it helps. Real users may behave differently, so lambda is configurable.
+- The most-popular baseline is not grouped by franchise (it shows 9.0 distinct franchises).
 - There is no real watchlist data yet. Collaborative filtering from real users is a later step.

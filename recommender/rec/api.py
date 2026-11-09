@@ -1,4 +1,4 @@
-"""The FastAPI app: GET /similar/{id}, POST /recommend, GET /health."""
+"""The FastAPI app: GET /similar/{id}, POST /recommend, POST /continue, GET /health."""
 
 from __future__ import annotations
 
@@ -23,6 +23,12 @@ class WatchlistItem(BaseModel):
 
 
 class RecommendRequest(BaseModel):
+    watchlist: list[WatchlistItem] = Field(max_length=2000)
+    limit: int = Field(default=20, ge=1, le=50)
+    mmr_lambda: float | None = Field(default=None, ge=0, le=1, description="1 = relevance only; lower = more variety")
+
+
+class ContinueRequest(BaseModel):
     watchlist: list[WatchlistItem] = Field(max_length=2000)
     limit: int = Field(default=20, ge=1, le=50)
 
@@ -65,10 +71,10 @@ def create_app(model: Model | None = None) -> FastAPI:
         return {"status": "ok" if m else "no_model", "shows": len(m) if m else 0, "weights": m.meta.get("weights") if m else None}
 
     @app.get("/similar/{anilist_id}", response_model=ResultsOut)
-    def similar(anilist_id: int, limit: int = Query(20, ge=1, le=50)):
+    def similar(anilist_id: int, limit: int = Query(20, ge=1, le=50), mmr_lambda: float | None = Query(None, ge=0, le=1)):
         m = current()
         try:
-            return {"results": [r.__dict__ for r in m.similar(anilist_id, limit)]}
+            return {"results": [r.__dict__ for r in m.similar(anilist_id, limit, mmr_lambda)]}
         except KeyError:
             raise HTTPException(404, "This show isn't in the catalogue") from None
 
@@ -76,6 +82,12 @@ def create_app(model: Model | None = None) -> FastAPI:
     def recommend(body: RecommendRequest):
         m = current()
         entries = [WatchEntry(i.anilist_id, i.status, i.progress) for i in body.watchlist]
-        return {"results": [r.__dict__ for r in m.recommend(entries, body.limit)]}
+        return {"results": [r.__dict__ for r in m.recommend(entries, body.limit, body.mmr_lambda)]}
+
+    @app.post("/continue", response_model=ResultsOut)
+    def continue_story(body: ContinueRequest):
+        m = current()
+        entries = [WatchEntry(i.anilist_id, i.status, i.progress) for i in body.watchlist]
+        return {"results": [r.__dict__ for r in m.continue_story(entries, body.limit)]}
 
     return app
