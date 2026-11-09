@@ -27,7 +27,7 @@ Never add code that scrapes, embeds, proxies or links to episodes from unofficia
 
 | Layer | Choice |
 |---|---|
-| Frontend | Next.js (App Router), React, Tailwind CSS |
+| Frontend | Next.js 16 (App Router), React, Tailwind CSS v4 |
 | Data fetching (client) | fetch / SWR against our Express API |
 | Backend | Node.js + Express.js (REST) |
 | Database | MongoDB Atlas + Mongoose |
@@ -109,7 +109,7 @@ The second idea comes from manga itself: **panels and screentone**. Layout borro
 
 ### Colour tokens
 
-Define these as CSS variables in `globals.css` and map them in `tailwind.config.js`.
+Define these as CSS variables in `globals.css`; tokens mapped via @theme in app/globals.css.
 
 | Token | Hex | Use |
 |---|---|---|
@@ -205,7 +205,7 @@ Responsive down to 360px, visible keyboard focus (`--fallback-accent` ring), alt
 
 Work one phase at a time. Finish, test and commit before starting the next.
 
-- [ ] **Phase 1 — Setup**: monorepo folders, Next.js + Tailwind client, Express server skeleton with health route, MongoDB connection, `.env.example` files, design tokens and fonts from the Design system section, Screentone component, Navbar/Footer/layout.
+- [x] **Phase 1 — Setup**: monorepo folders, Next.js + Tailwind client, Express server skeleton with health route, MongoDB connection, `.env.example` files, design tokens and fonts from the Design system section, Screentone component, Navbar/Footer/layout.
 - [ ] **Phase 2 — Home + detail pages**: AniList service with Redis caching, trending/seasonal/top/upcoming endpoints, homepage carousels and hero, `/anime/[id]` detail page with trailer and where-to-watch links.
 - [ ] **Phase 3 — Search**: search endpoint with filters and pagination, search page with FilterBar and debounced input.
 - [ ] **Phase 4 — Auth + watchlist**: signup/login/logout with JWT cookies, protected routes, watchlist CRUD, profile page with status tabs and progress.
