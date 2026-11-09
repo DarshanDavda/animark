@@ -141,3 +141,15 @@ body {
   padding-right: 1rem;
   scroll-padding-left: var(--row-start);
 }
+
+/* Login and signup: manga panel with an angled edge, same style as the season spread.
+   Mobile is a short strip with an angled bottom edge; from 640px it is a tall
+   panel with an angled right edge. */
+.auth-panel {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), 0 100%);
+}
+@media (min-width: 640px) {
+  .auth-panel {
+    clip-path: polygon(0 0, 100% 0, calc(100% - 28px) 100%, 0 100%);
+  }
+}

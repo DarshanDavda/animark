@@ -1,12 +1,7 @@
-import { Suspense } from "react";
-import AuthForm from "@/components/AuthForm";
+import AuthPage from "@/components/AuthPage";
 
 export const metadata = { title: "Sign up" };
 
-export default function SignupPage() {
-  return (
-    <Suspense>
-      <AuthForm mode="signup" />
-    </Suspense>
-  );
+export default function Page() {
+  return <AuthPage mode="signup" />;
 }

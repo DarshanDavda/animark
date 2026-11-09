@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toaster";
 
@@ -9,10 +10,13 @@ import { useToast } from "@/components/Toaster";
 export default function NavAuth() {
   const { user, loading, logout } = useAuth();
   const toast = useToast();
+  const pathname = usePathname();
 
   if (loading) return <li aria-hidden="true" className="h-8 w-16" />;
 
   if (!user) {
+    // The page itself is the login form.
+    if (pathname === "/login" || pathname === "/signup") return null;
     return (
       <li>
         <Link href="/login" className="rounded-sm bg-paper px-3 py-1.5 font-bold text-ink">

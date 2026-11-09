@@ -10,6 +10,7 @@ import { safeNext } from "@/lib/watchlist";
 const COPY = {
   login: {
     title: "Log in",
+    line: "Pick up where you left off on your watchlist.",
     submit: "Log in",
     busy: "Logging in",
     toast: "Logged in",
@@ -17,6 +18,7 @@ const COPY = {
   },
   signup: {
     title: "Sign up",
+    line: "Track what you're watching and what's next.",
     submit: "Create account",
     busy: "Creating account",
     toast: "Account created",
@@ -25,7 +27,7 @@ const COPY = {
 };
 
 const inputClass =
-  "mt-1 block w-full rounded-sm border border-tone bg-ink-raised px-3 py-2 text-paper placeholder:text-muted";
+  "mt-1 block w-full rounded-sm border border-tone bg-ink-raised px-4 py-3 text-base text-paper focus-visible:outline-[var(--show)]";
 
 export default function AuthForm({ mode }) {
   const copy = COPY[mode];
@@ -63,9 +65,10 @@ export default function AuthForm({ mode }) {
   const altHref = next === "/" ? copy.alt.href : `${copy.alt.href}?next=${encodeURIComponent(next)}`;
 
   return (
-    <div className="mx-auto max-w-sm px-4 py-12">
+    <div>
       <h1 className="font-display text-[28px] sm:text-[40px]">{copy.title}</h1>
-      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+      <p className="mt-2 text-muted">{copy.line}</p>
+      <form onSubmit={onSubmit} className="mt-6 space-y-5">
         {mode === "signup" && (
           <div>
             <label htmlFor="name">Name</label>
@@ -104,7 +107,7 @@ export default function AuthForm({ mode }) {
         <button
           type="submit"
           disabled={busy}
-          className="rounded-sm bg-paper px-4 py-2 font-bold text-ink disabled:opacity-60"
+          className="w-full rounded-sm bg-paper px-4 py-3 font-bold text-ink focus-visible:outline-[var(--show)] disabled:opacity-60"
         >
           {busy ? copy.busy : copy.submit}
         </button>

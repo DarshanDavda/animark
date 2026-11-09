@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import NavAuth from "@/components/NavAuth";
 
@@ -24,7 +25,9 @@ export default function Navbar() {
               </Link>
             </li>
           ))}
-          <NavAuth />
+          <Suspense fallback={<li aria-hidden="true" className="h-8 w-16" />}>
+            <NavAuth />
+          </Suspense>
         </ul>
       </nav>
     </header>
