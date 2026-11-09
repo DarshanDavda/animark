@@ -56,7 +56,7 @@ function RowSkeleton({ title }) {
 const rows = [
   { title: "Trending", path: "/api/anime/trending", seeAllHref: "/search?sort=TRENDING_DESC" },
   { title: "Top rated", path: "/api/anime/top", seeAllHref: "/search?sort=SCORE_DESC" },
-  { title: "Upcoming", path: "/api/anime/upcoming", seeAllHref: "/search?status=NOT_YET_RELEASED" },
+  { title: "Upcoming", path: "/api/anime/upcoming", seeAllHref: "/search?status=NOT_YET_RELEASED&sort=POPULARITY_DESC" },
 ];
 
 export default function Home() {

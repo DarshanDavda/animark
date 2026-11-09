@@ -8,6 +8,7 @@ router.get("/trending", anime.trending);
 router.get("/seasonal", anime.seasonal);
 router.get("/top", anime.top);
 router.get("/upcoming", anime.upcoming);
+router.get("/search", anime.search);
 router.get("/:id", anime.detail);
 
 export default router;

@@ -187,3 +187,38 @@ export function getAnime(id) {
     };
   });
 }
+
+const SEARCH_QUERY = `
+  query ($page: Int, $perPage: Int, $q: String, $genre: String, $year: Int, $season: MediaSeason, $format: MediaFormat, $status: MediaStatus, $sort: [MediaSort]) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total currentPage lastPage hasNextPage }
+      media(type: ANIME, isAdult: false, search: $q, genre: $genre, seasonYear: $year, season: $season, format: $format, status: $status, sort: $sort) {
+        ${CARD_FIELDS}
+      }
+    }
+  }
+`;
+
+// `filters` is already validated by the controller. Empty values are dropped so
+// AniList treats them as "no filter".
+export function searchAnime(filters) {
+  const { q, genre, year, season, format, status, sort, page } = filters;
+  const variables = { page, perPage: 24, sort: [sort] };
+  if (q) variables.q = q;
+  if (genre) variables.genre = genre;
+  if (year) variables.year = year;
+  if (season) variables.season = season;
+  if (format) variables.format = format;
+  if (status) variables.status = status;
+
+  return getOrSet(`anilist:search:${JSON.stringify(variables)}`, 60 * 15, async () => {
+    const data = await query(SEARCH_QUERY, variables);
+    const { media, pageInfo } = data.Page;
+    return {
+      results: media.map(card),
+      page: pageInfo.currentPage,
+      hasNextPage: pageInfo.hasNextPage,
+      total: pageInfo.total,
+    };
+  });
+}

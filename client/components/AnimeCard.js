@@ -6,7 +6,7 @@ import { displayTitle, metaLine, scoreLabel } from "@/lib/format";
 
 // Poster card: no box, no shadow. Hover or focus shows a 3px bar in the
 // show's colour under the image and fades the score in.
-export default function AnimeCard({ anime, label, className = "" }) {
+export default function AnimeCard({ anime, label, className = "w-36 shrink-0 sm:w-40" }) {
   const title = displayTitle(anime.title);
   const score = scoreLabel(anime.averageScore);
   const meta = metaLine(anime);
@@ -14,7 +14,7 @@ export default function AnimeCard({ anime, label, className = "" }) {
   return (
     <Link
       href={`/anime/${anime.id}`}
-      className={`group block w-36 shrink-0 sm:w-40 ${className}`}
+      className={`group block ${className}`}
       style={{ "--show": readableAccent(anime.coverImage?.color) }}
     >
       <div className="relative">

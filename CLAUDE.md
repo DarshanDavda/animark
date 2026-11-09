@@ -207,8 +207,8 @@ Work one phase at a time. Finish, test and commit before starting the next.
 
 - [x] **Phase 1 — Setup**: monorepo folders, Next.js + Tailwind client, Express server skeleton with health route, MongoDB connection, `.env.example` files, design tokens and fonts from the Design system section, Screentone component, Navbar/Footer/layout.
 - [x] **Phase 2 — Home + detail pages**: AniList service with Redis caching, trending/seasonal/top/upcoming endpoints, homepage carousels and hero, `/anime/[id]` detail page with trailer and where-to-watch links.
-- [ ] **Phase 3 — Search**: search endpoint with filters and pagination, search page with FilterBar and debounced input.
+- [x] **Phase 3 — Search**: search endpoint with filters and pagination, search page with FilterBar and debounced input.
 - [ ] **Phase 4 — Auth + watchlist**: signup/login/logout with JWT cookies, protected routes, watchlist CRUD, profile page with status tabs and progress.
 - [ ] **Phase 5 — Video player**: Video model, upload a few legal test videos as HLS to R2, `/watch/[videoId]` with hls.js, quality switching, resume position.
 - [ ] **Phase 6 — Recommender**: FastAPI service, content-based model on genres, tags, studios and synopsis (TF-IDF or embeddings + cosine similarity), "Because you watched X" and "Similar anime" sections; collaborative filtering from watchlists later.
-- [ ] **Phase 7 — Community + polish + deploy**: comments, ratings, schedule page, loading skeletons, SEO metadata, deploy to Vercel + Render + Atlas.
+- [ ] **Phase 7 — Community + polish + deploy**: comments, ratings, schedule page, loading skeletons, SEO metadata, deploy to Vercel + Render + Atlas. Also: Jikan fallback for AniList failures; per-show tab titles with `generateMetadata`; unknown anime ids return HTTP 404 (currently the not-found page streams with status 200).
