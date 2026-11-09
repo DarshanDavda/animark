@@ -10,6 +10,7 @@ router.get("/top", anime.top);
 router.get("/upcoming", anime.upcoming);
 router.get("/search", anime.search);
 router.get("/genres", anime.genres);
+router.get("/:id/similar", anime.similar);
 router.get("/:id", anime.detail);
 
 export default router;

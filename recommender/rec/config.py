@@ -1,0 +1,44 @@
+"""Paths and tunable settings for the recommender."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "data"
+CATALOGUE_PATH = DATA_DIR / "catalogue.parquet"
+FEATURES_PATH = DATA_DIR / "features.npz"
+NEIGHBOURS_PATH = DATA_DIR / "neighbours.npz"
+META_PATH = DATA_DIR / "model.json"
+
+GROUPS = ("genres", "tags", "studios", "description")
+
+# Share of the similarity score each feature group contributes (normalised to sum to 1).
+DEFAULT_WEIGHTS = {"genres": 0.30, "tags": 0.30, "studios": 0.10, "description": 0.30}
+
+NEIGHBOURS = 50  # top neighbours precomputed per show
+MIN_TAG_RANK = 20  # AniList tag ranks are percentages; weaker tags are noise
+
+# How much each watchlist status moves the user profile. "watching" and
+# "dropped" are scaled by progress (see model.entry_weight).
+STATUS_WEIGHTS = {"completed": 1.0, "watching": 0.8, "plan_to_watch": 0.2, "dropped": -0.8}
+
+
+def parse_weights(text: str | None) -> dict[str, float]:
+    """Parse "genres=0.3,tags=0.3,studios=0.1,description=0.3" over the defaults."""
+    weights = dict(DEFAULT_WEIGHTS)
+    if text:
+        for part in text.split(","):
+            name, _, value = part.partition("=")
+            name = name.strip()
+            if name not in GROUPS:
+                raise ValueError(f"Unknown feature group '{name}'. Choose from: {', '.join(GROUPS)}")
+            weights[name] = float(value)
+    if any(w < 0 for w in weights.values()) or sum(weights.values()) <= 0:
+        raise ValueError("Feature weights must be non-negative and not all zero")
+    return weights
+
+
+def weights_from_env() -> dict[str, float]:
+    return parse_weights(os.environ.get("FEATURE_WEIGHTS"))

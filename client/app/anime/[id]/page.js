@@ -50,6 +50,8 @@ async function Detail({ params }) {
   let a;
   // Official free episodes are optional: any failure just hides the button.
   const officialPromise = apiGet(`/api/watch/${encodeURIComponent(id)}`).catch(() => null);
+  // Same for similar shows: the server returns an empty list when the recommender is down.
+  const similarPromise = apiGet(`/api/anime/${encodeURIComponent(id)}/similar`).catch(() => []);
   try {
     a = await apiGet(`/api/anime/${encodeURIComponent(id)}`);
   } catch (err) {
@@ -62,6 +64,7 @@ async function Detail({ params }) {
   }
 
   const official = await officialPromise;
+  const similar = await similarPromise;
   const firstEpisode = official?.episodes?.[0];
   const title = displayTitle(a.title);
   const accent = readableAccent(a.coverImage?.color);
@@ -186,6 +189,15 @@ async function Detail({ params }) {
           <Carousel title="Relations">
             {a.relations.map((r) => (
               <AnimeCard key={r.anime.id} anime={r.anime} label={sentenceCase(r.relationType)} />
+            ))}
+          </Carousel>
+        </div>
+      )}
+      {similar.length > 0 && (
+        <div className="pb-6">
+          <Carousel title="Similar anime">
+            {similar.map((s) => (
+              <AnimeCard key={s.id} anime={s} />
             ))}
           </Carousel>
         </div>

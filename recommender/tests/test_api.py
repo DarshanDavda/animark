@@ -1,0 +1,59 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from rec.api import create_app
+
+
+@pytest.fixture
+def client(model):
+    with TestClient(create_app(model)) as c:
+        yield c
+
+
+def test_health(client):
+    body = client.get("/health").json()
+    assert body["status"] == "ok" and body["shows"] == 12
+
+
+def test_similar(client):
+    res = client.get("/similar/1?limit=3")
+    assert res.status_code == 200
+    results = res.json()["results"]
+    assert len(results) == 3 and {"anilist_id", "score", "reason"} <= set(results[0])
+
+
+def test_similar_unknown_show_is_404(client):
+    assert client.get("/similar/424242").status_code == 404
+
+
+def test_similar_limit_is_validated(client):
+    assert client.get("/similar/1?limit=0").status_code == 422
+    assert client.get("/similar/1?limit=51").status_code == 422
+
+
+def test_recommend(client):
+    body = {"watchlist": [{"anilist_id": 1, "status": "completed", "progress": 12}], "limit": 2}
+    res = client.post("/recommend", json=body)
+    assert res.status_code == 200
+    ids = [r["anilist_id"] for r in res.json()["results"]]
+    assert len(ids) == 2 and 1 not in ids
+
+
+def test_recommend_validates_input(client):
+    assert client.post("/recommend", json={"watchlist": [{"anilist_id": 1, "status": "nope"}]}).status_code == 422
+    assert client.post("/recommend", json={"watchlist": [], "limit": 500}).status_code == 422
+    assert client.post("/recommend", json={}).status_code == 422
+
+
+def test_recommend_empty_watchlist_returns_empty(client):
+    assert client.post("/recommend", json={"watchlist": []}).json() == {"results": []}
+
+
+def test_no_model_gives_503(monkeypatch):
+    def missing():
+        raise FileNotFoundError("no catalogue")
+
+    monkeypatch.setattr("rec.api.Model.load", missing)  # as if the model files hadn't been built
+    with TestClient(create_app(None)) as c:
+        assert c.get("/similar/1").status_code == 503
+        assert c.get("/health").json()["status"] == "no_model"

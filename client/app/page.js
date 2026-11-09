@@ -4,6 +4,7 @@ import Carousel from "@/components/Carousel";
 import AnimeCard from "@/components/AnimeCard";
 import Screentone from "@/components/Screentone";
 import Notice from "@/components/Notice";
+import RecommendedRow from "@/components/RecommendedRow";
 import { apiGet } from "@/lib/api";
 
 async function Spread() {
@@ -74,6 +75,7 @@ export default function Home() {
           <Spread />
         </Suspense>
       </section>
+      <RecommendedRow />
       {rows.map((r) => (
         <Suspense key={r.title} fallback={<RowSkeleton title={r.title} />}>
           <Row {...r} />

@@ -1,4 +1,5 @@
 import * as anilist from "../services/anilist.js";
+import * as recommender from "../services/recommender.js";
 
 // Wrap a service call so AniList failures become a friendly JSON error.
 function handler(fn) {
@@ -29,7 +30,19 @@ export function detail(req, res, next) {
   return handler(() => anilist.getAnime(id))(req, res, next);
 }
 
-const SEASONS = ["WINTER", "SPRING", "SUMMER", "FALL"];
+// Similar shows from the recommender. Always 200: an empty list when it's down.
+export async function similar(req, res, next) {
+  if (!/^\d{1,9}$/.test(req.params.id)) {
+    return res.status(400).json({ error: "Anime id must be a number" });
+  }
+  try {
+    res.json(await recommender.similarTo(Number(req.params.id)));
+  } catch (err) {
+    next(err);
+  }
+}
+
+const SEASONS =["WINTER", "SPRING", "SUMMER", "FALL"];
 const FORMATS = ["TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC"];
 const STATUSES = ["RELEASING", "FINISHED", "NOT_YET_RELEASED", "CANCELLED", "HIATUS"];
 const SORTS = ["POPULARITY_DESC", "TRENDING_DESC", "SCORE_DESC", "START_DATE_DESC", "SEARCH_MATCH"];
