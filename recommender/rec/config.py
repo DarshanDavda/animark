@@ -22,7 +22,7 @@ NEIGHBOURS = 50  # top neighbours precomputed per show
 POOL = 200  # candidate shows considered before franchise grouping and re-ranking
 
 # MMR re-ranking: 1.0 = relevance only, lower = more variety. Override with MMR_LAMBDA.
-DEFAULT_MMR_LAMBDA = 0.7
+DEFAULT_MMR_LAMBDA = 0.5
 MIN_TAG_RANK = 20  # AniList tag ranks are percentages; weaker tags are noise
 
 # How much each watchlist status moves the user profile. "watching" and

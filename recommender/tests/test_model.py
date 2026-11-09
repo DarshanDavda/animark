@@ -176,8 +176,39 @@ def test_continue_skips_sequels_already_seen(model):
 
 
 def test_continue_puts_shows_in_progress_first_and_ignores_other_statuses(model):
-    entries = [WatchEntry(1, "completed", 12), WatchEntry(5, "watching", 3), WatchEntry(7, "plan_to_watch"), WatchEntry(8, "dropped", 1)]
+    entries = [WatchEntry(1, "completed", 12), WatchEntry(5, "watching", 12), WatchEntry(7, "plan_to_watch"), WatchEntry(8, "dropped", 1)]
     assert ids(model.continue_story(entries)) == [6, 2]
+
+
+def test_continue_waits_until_a_watching_show_is_nearly_finished(model):
+    # 12 episodes: 80% is 9.6 and "within 2 of the end" is 10, so the cut is episode 10
+    def sequel(progress):
+        return ids(model.continue_story([WatchEntry(5, "watching", progress)]))
+
+    assert sequel(0) == [] and sequel(3) == [] and sequel(9) == []
+    assert sequel(10) == [6] and sequel(12) == [6]
+
+
+def test_nearly_finished_uses_80_percent_or_the_last_two_episodes(model):
+    long = model.df.copy()
+    long.loc[long["id"] == 5, "episodes"] = 100
+    m = Model.build(long, neighbours=5)
+    assert m.nearly_finished(WatchEntry(5, "watching", 80)) and not m.nearly_finished(WatchEntry(5, "watching", 79))
+    # a 2-episode margin never beats 80% on long shows, but it does on short ones
+    short = model.df.copy()
+    short.loc[short["id"] == 5, "episodes"] = 3
+    assert Model.build(short, neighbours=5).nearly_finished(WatchEntry(5, "watching", 1))
+
+
+def test_continue_unknown_episode_count_is_not_nearly_finished(model):
+    unknown = model.df.copy()
+    unknown.loc[unknown["id"] == 5, "episodes"] = None
+    m = Model.build(unknown, neighbours=5)
+    assert not m.nearly_finished(WatchEntry(5, "watching", 50))
+
+
+def test_completed_shows_do_not_need_a_progress_check(model):
+    assert ids(model.continue_story([WatchEntry(5, "completed", 0)])) == [6]
 
 
 def test_continue_includes_sequels_outside_the_catalogue(model):

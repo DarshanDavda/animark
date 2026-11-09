@@ -38,11 +38,11 @@ uvicorn main:app --reload --port 8000
 
 - `GET /health`
 - `GET /similar/{anilist_id}?limit=20`
-- `POST /continue` with the same watchlist body: the next sequel to watch for each completed or watching show ("Sequel to Naruto")
+- `POST /continue` with the same watchlist body: the next sequel to watch for each completed show, and for a watching show once it is at 80% of its episodes or within 2 episodes of the end ("Sequel to Naruto")
 - `POST /recommend` with `{"watchlist": [{"anilist_id": 21507, "status": "completed", "progress": 12}], "limit": 20}`
 
 `/similar` and `/recommend` take an optional `mmr_lambda` (0 to 1; 1 = relevance only, lower = more variety).
-The default is 0.7; change it for the whole service with the `MMR_LAMBDA` environment variable.
+The default is 0.5; change it for the whole service with the `MMR_LAMBDA` environment variable.
 
 Statuses: `completed` and `watching` count for a show, `plan_to_watch` a little, `dropped` against.
 Shows already on the list are never returned.

@@ -238,14 +238,23 @@ class Model:
 
     # ---- continue the story --------------------------------------------------
 
-    def continue_story(self, entries: list[WatchEntry], limit: int = 20) -> list[Result]:
-        """The next sequel to watch for each show being watched or completed (shows in progress first).
+    def nearly_finished(self, entry: WatchEntry) -> bool:
+        """A show being watched counts as nearly done at 80% of its episodes, or within 2 episodes of the end."""
+        row = self.row_of.get(entry.anilist_id)
+        episodes = self.episodes[row] if row is not None else None
+        if episodes is None or pd.isna(episodes) or episodes <= 0 or entry.progress < 1:
+            return False  # unknown length or not started: can't tell
+        return bool(entry.progress >= 0.8 * episodes or entry.progress >= episodes - 2)
 
-        A sequel already completed, being watched or dropped is skipped; one on plan-to-watch still counts.
-        Sequels outside the catalogue are included, since the link comes from AniList.
+    def continue_story(self, entries: list[WatchEntry], limit: int = 20) -> list[Result]:
+        """The next sequel to watch for each completed show, and for each show being watched once it is nearly finished.
+
+        Shows in progress come first. A sequel already completed, being watched or dropped is skipped; one on
+        plan-to-watch still counts. Sequels outside the catalogue are included, since the link comes from AniList.
         """
         done = {e.anilist_id for e in entries if e.status in SEEN_STATUSES}
-        ordered = [e for e in entries if e.status == "watching"] + [e for e in entries if e.status == "completed"]
+        ordered = [e for e in entries if e.status == "watching" and self.nearly_finished(e)]
+        ordered += [e for e in entries if e.status == "completed"]
         results: list[Result] = []
         used: set[int] = set()
         for e in ordered:

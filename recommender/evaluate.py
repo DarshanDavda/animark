@@ -196,7 +196,7 @@ def main() -> None:
         "Franchise grouping only": run(full, franchise=True, mmr_lambda=1.0),
         f"Franchise grouping + MMR (lambda {lam}), after": run(full, franchise=True, mmr_lambda=lam),
     }
-    sweep = {f"Franchise grouping + MMR, lambda {x}": run(full, franchise=True, mmr_lambda=x) for x in (0.9, 0.5, 0.3)}
+    sweep = {x: run(full, franchise=True, mmr_lambda=x) for x in (0.9, 0.7, 0.5, 0.3) if x != lam}
     baselines = {
         "Random": evaluate(random_pick, users, genres_of, franchise_of),
         "Most popular": evaluate(popular, users, genres_of, franchise_of),
@@ -243,9 +243,17 @@ def main() -> None:
         f"{lam}, set with the `MMR_LAMBDA` environment variable or per request.",
         "",
         *HEADER,
-        row(f"Franchise grouping only (lambda 1.0)", main_rows["Franchise grouping only"]),
-        *[row(n, r) for n, r in sweep.items()],
-        row(f"Franchise grouping + MMR, lambda {lam} (default)", after),
+        *[
+            row(f"Lambda {x}" + (" (default)" if x == lam else " (no MMR)" if x == 1.0 else ""), r)
+            for x, r in sorted({1.0: main_rows["Franchise grouping only"], lam: after, **sweep}.items(), reverse=True)
+        ],
+        "",
+        f"**Why {lam}.** In this simulation, lower lambda scored best (lambda 0.3 has the highest hit rate and genre distance), "
+        "but that is partly an artifact: every synthetic user likes a whole genre cluster, so spreading the picks across it "
+        "helps by construction. Real users have narrower tastes, and a low lambda would push less relevant shows into their top 10. "
+        f"A middle value ({lam}) was chosen over the best simulated one: it still adds visible variety "
+        f"(genre distance {main_rows['Franchise grouping only']['diversity']:.2f} to {after['diversity']:.2f}) without leaning on the simulation's bias. "
+        "Revisit it when there is real watchlist data.",
         "",
         "## Baselines and feature groups",
         "",
@@ -268,10 +276,10 @@ def main() -> None:
         "not as proof that real users would like the results.",
         "- Held-out shows are sampled by popularity, which also helps the most-popular baseline.",
         "- Most of the improvement comes from franchise grouping: the old top 10 spent slots on several entries of one franchise. "
-        "MMR at the default lambda of 0.7 changes the hit rate by less than the interval width while raising genre distance a little; "
-        "lower lambda raised both here, because each simulated user likes a whole genre cluster and variety within it helps. "
-        "Real users may behave differently, so lambda is configurable.",
-        "- The most-popular baseline is not grouped by franchise (it shows 9.0 distinct franchises).",
+        f"MMR at the default lambda of {lam} changes the hit rate by less than the interval width while raising genre distance. "
+        "Lower lambda raised both further here, which says as much about the simulated users as about the model (see 'Why' above), "
+        "so lambda is configurable.",
+        f"- The most-popular baseline is not grouped by franchise (it shows {pop['franchises']:.1f} distinct franchises).",
         "- There is no real watchlist data yet. Collaborative filtering from real users is a later step.",
         "",
     ]
