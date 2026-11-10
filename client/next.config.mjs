@@ -1,4 +1,8 @@
-import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// This directory. The repo root also has a package.json and lockfile (for the `npm run dev` script that runs all
+// three services), which made Next guess the wrong workspace root, so both settings below say it outright.
+const clientDir = fileURLToPath(new URL(".", import.meta.url));
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -18,8 +22,9 @@ const nextConfig = {
       { protocol: "https", hostname: "i.ytimg.com" },
     ],
   },
+  outputFileTracingRoot: clientDir,
   turbopack: {
-    root: path.join(import.meta.dirname, ".."), // the repo root (it has a lockfile for the dev script); stated so Next doesn't warn about guessing
+    root: clientDir,
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
