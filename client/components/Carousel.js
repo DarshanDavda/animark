@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { readableAccent } from "@/lib/color";
 
 const navButton =
   "size-8 place-items-center rounded-sm bg-ink-raised text-paper hover:bg-tone disabled:opacity-40 disabled:hover:bg-ink-raised";
@@ -18,8 +19,9 @@ function Chevron({ direction }) {
 // scrollbar, plain title, a text link ("See all") and previous/next buttons
 // (hidden on touch devices, where swiping works). The header sits in the
 // centred content column; the scroll strip runs to the viewport's right edge
-// while its first card lines up with the header (see .row-scroll).
-export default function Carousel({ title, seeAllHref, children }) {
+// while its first card lines up with the header (see .row-scroll). Under the title
+// runs a "colour script": a 4px strip with one equal segment per card, in each show's colour.
+export default function Carousel({ title, seeAllHref, shows = [], children }) {
   const id = `row-${title.toLowerCase().replace(/\W+/g, "-")}`;
   const scroller = useRef(null);
   const [edges, setEdges] = useState({ atStart: true, atEnd: true });
@@ -55,9 +57,12 @@ export default function Carousel({ title, seeAllHref, children }) {
     el.scrollBy({ left: direction * cards * step, behavior: reduce ? "auto" : "smooth" });
   }
 
+  // `shows` is the same list the cards were made from (children are opaque to a client component).
+  const colours = shows.map((s) => readableAccent(s.coverImage?.color));
+
   return (
     <section aria-labelledby={id} className="py-6">
-      <div className="mx-auto mb-3 flex max-w-6xl items-center justify-between gap-4 px-4">
+      <div className="mx-auto mb-2 flex max-w-6xl items-center justify-between gap-4 px-4">
         <h2 id={id} className="text-xl font-bold">
           {title}
         </h2>
@@ -77,6 +82,15 @@ export default function Carousel({ title, seeAllHref, children }) {
           </div>
         </div>
       </div>
+      {colours.length > 0 && (
+        <div className="mx-auto mb-4 max-w-6xl px-4" aria-hidden="true">
+          <div className="flex h-1 overflow-hidden rounded-[2px]">
+            {colours.map((c, i) => (
+              <span key={i} className="flex-1" style={{ backgroundColor: c }} />
+            ))}
+          </div>
+        </div>
+      )}
       <div className="mx-auto max-w-6xl px-4">
         <div
           ref={scroller}

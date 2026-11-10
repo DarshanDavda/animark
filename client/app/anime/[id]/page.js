@@ -7,6 +7,7 @@ import Carousel from "@/components/Carousel";
 import Comments from "@/components/Comments";
 import RatingPanel from "@/components/RatingPanel";
 import Notice from "@/components/Notice";
+import ShowTheme from "@/components/ShowTheme";
 import Screentone from "@/components/Screentone";
 import TrailerButton from "@/components/TrailerButton";
 import WatchlistControl from "@/components/WatchlistControl";
@@ -78,6 +79,7 @@ async function Detail({ params }) {
 
   return (
     <article style={{ "--show": accent }}>
+      <ShowTheme accent={accent} />
       <Banner src={a.bannerImage} accent={accent} alt={`Banner art for ${title}`} />
 
       <div className="mx-auto max-w-6xl px-4">
@@ -181,7 +183,7 @@ async function Detail({ params }) {
 
       {a.relations.length > 0 && (
         <div className="mt-4 pb-6">
-          <Carousel title="Relations">
+          <Carousel title="Relations" shows={a.relations.map((r) => r.anime)}>
             {a.relations.map((r) => (
               <AnimeCard key={r.anime.id} anime={r.anime} label={sentenceCase(r.relationType)} />
             ))}
@@ -190,7 +192,7 @@ async function Detail({ params }) {
       )}
       {similar.length > 0 && (
         <div className="pb-6">
-          <Carousel title="Similar anime">
+          <Carousel title="Similar anime" shows={similar}>
             {similar.map((s) => (
               <AnimeCard key={s.id} anime={s} />
             ))}

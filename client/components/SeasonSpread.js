@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import Screentone from "@/components/Screentone";
@@ -20,9 +20,27 @@ export default function SeasonSpread({ shows }) {
   }, []);
 
   const panels = shows.slice(0, 6);
+  const spread = useRef(null);
+
+  // Hovering or focusing a panel tints the screentone dots in the gutters around it with that
+  // show's colour: a circle of coloured dots centred on the panel, fading out with distance.
+  // Set straight on the element (no re-render); the last colour stays while the tint fades out.
+  function tint(e, accent) {
+    const el = spread.current;
+    const p = e.currentTarget;
+    if (!el) return;
+    el.style.setProperty("--dots", accent);
+    el.style.setProperty("--cx", `${p.offsetLeft + p.offsetWidth / 2}px`);
+    el.style.setProperty("--cy", `${p.offsetTop + p.offsetHeight / 2}px`);
+    el.style.setProperty("--r", `${Math.max(p.offsetWidth, p.offsetHeight) / 2}px`);
+    el.dataset.active = "true";
+  }
+  const untint = () => {
+    if (spread.current) spread.current.dataset.active = "false";
+  };
 
   return (
-    <Screentone className={`season-spread ${animate ? "season-spread-animate" : ""}`}>
+    <Screentone ref={spread} className={`season-spread ${animate ? "season-spread-animate" : ""}`}>
       {panels.map((show, i) => {
         const title = displayTitle(show.title);
         const accent = readableAccent(show.coverImage?.color);
@@ -33,6 +51,10 @@ export default function SeasonSpread({ shows }) {
             href={`/anime/${show.id}`}
             className={`spread-panel spread-panel-${i + 1}`}
             style={{ "--show": accent, "--i": i }}
+            onPointerEnter={(e) => tint(e, accent)}
+            onPointerLeave={untint}
+            onFocus={(e) => tint(e, accent)}
+            onBlur={untint}
           >
             {image && (
               <Image

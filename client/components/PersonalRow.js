@@ -31,7 +31,7 @@ export default function PersonalRow({ title, path }) {
 
   if (!userId || state.userId !== userId || state.shows.length === 0) return null;
   return (
-    <Carousel title={title}>
+    <Carousel title={title} shows={state.shows}>
       {state.shows.map((a) => (
         <AnimeCard key={a.id} anime={a} label={a.reason} />
       ))}

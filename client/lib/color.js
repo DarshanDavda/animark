@@ -1,4 +1,5 @@
 const INK = "#211d38";
+const INK_RAISED = "#2c2748";
 
 function toRgb(hex) {
   const h = hex.replace("#", "");
@@ -35,4 +36,24 @@ export function readableAccent(hex) {
   return toHex(rgb);
 }
 
-export { INK };
+export { INK, INK_RAISED };
+
+const MUTED = "#9c97b8";
+
+
+export function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const mix = (base, tint, amount) => toHex(toRgb(base).map((v, i) => v * (1 - amount) + toRgb(tint)[i] * amount));
+
+/**
+ * How much of the show colour to mix into the page surfaces (about 7%). Lowered if needed so
+ * muted text stays at 4.5:1 or better on the raised surface, the tightest pairing.
+ */
+export function tintAmount(accent, wanted = 0.07) {
+  let amount = wanted;
+  while (amount > 0 && contrast(MUTED, mix(INK_RAISED, accent, amount)) < 4.5) amount -= 0.005;
+  return Math.max(0, Math.round(amount * 1000) / 1000);
+}

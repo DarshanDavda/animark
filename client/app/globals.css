@@ -72,8 +72,30 @@ body {
   overflow: hidden;
 }
 
+/* Hover or focus tint: a second layer of dots, in the hovered show's colour, laid exactly over the
+   gutter dots and masked to a circle around that panel (--cx, --cy, --r set by SeasonSpread). */
+.season-spread {
+  position: relative;
+}
+.season-spread::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--dots, var(--tone)) 1.2px, transparent 1.6px);
+  background-size: 8px 8px;
+  -webkit-mask-image: radial-gradient(circle at var(--cx, 50%) var(--cy, 50%), #000 var(--r, 0px), transparent calc(var(--r, 0px) + 90px));
+  mask-image: radial-gradient(circle at var(--cx, 50%) var(--cy, 50%), #000 var(--r, 0px), transparent calc(var(--r, 0px) + 90px));
+  opacity: 0;
+  transition: opacity 150ms;
+  pointer-events: none;
+}
+.season-spread[data-active="true"]::before {
+  opacity: 1;
+}
+
 .spread-panel {
   position: relative;
+  z-index: 1;
   display: block;
   overflow: hidden;
   background: var(--ink-raised);

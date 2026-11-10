@@ -34,7 +34,7 @@ async function Row({ title, path, seeAllHref }) {
   }
   if (shows.length === 0) return null; // e.g. no official free episodes right now
   return (
-    <Carousel title={title} seeAllHref={seeAllHref}>
+    <Carousel title={title} seeAllHref={seeAllHref} shows={shows}>
       {shows.map((a) => (
         <AnimeCard key={a.id} anime={a} />
       ))}

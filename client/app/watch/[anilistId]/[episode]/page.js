@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Comments from "@/components/Comments";
 import Notice from "@/components/Notice";
 import Screentone from "@/components/Screentone";
+import ShowTheme from "@/components/ShowTheme";
 import WatchPlayer from "@/components/WatchPlayer";
 import { apiGet, ApiError } from "@/lib/api";
 import { readableAccent } from "@/lib/color";
@@ -31,8 +32,10 @@ async function Watch({ params }) {
   if (!official.episodes.some((e) => e.episode === current)) notFound();
 
   const title = displayTitle(anime.title);
+  const accent = readableAccent(anime.coverImage?.color);
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6" style={{ "--show": readableAccent(anime.coverImage?.color) }}>
+    <div className="mx-auto max-w-6xl px-4 py-6" style={{ "--show": accent }}>
+      <ShowTheme accent={accent} />
       <h1 className="font-display mb-4 text-[28px] sm:text-[40px]">{title}</h1>
       <WatchPlayer animeId={anime.id} title={title} episodes={official.episodes} current={current} />
       <Comments key={current} animeId={anime.id} episode={current} hiddenUntilShown />

@@ -156,12 +156,13 @@ On mobile the spread collapses to a 2-column panel stack with the same angled gu
 
 ### Below the spread
 
-- Rows: Trending, Top rated, Upcoming. Horizontal scroll with snap, plain left-aligned row titles in Zen Kaku Gothic 700 at 20px. No "View all →" arrows; use a text link "See all".
+- Rows: Trending, Top rated, Upcoming. Horizontal scroll with snap, plain left-aligned row titles in Zen Kaku Gothic 700 at 20px. No "View all →" arrows; use a text link "See all". Under each row title runs a "colour script": a 4px strip of equal segments, one per card in the row, in each show's `readableAccent` colour.
 - Poster cards: 2:3 cover image with 4px radius, **no card box, no shadow, no background**. Title (2 lines max) and a single metadata line below in `--muted`: e.g. "TV, 12 episodes, 2026". Separate metadata with commas, not middle dots.
-- Hover/focus on a card: a 3px bar in the show colour appears under the image and the score fades in. No scaling, no lifting, no tilt.
+- Every card has a permanent 3px bar in the show colour under the image; hover/focus fades the score in. No scaling, no lifting, no tilt.
 
 ### Detail page
 
+- The page background and raised surfaces (`--ink`, `--ink-raised`) are tinted with about 7% of the show colour via `color-mix` (`ShowTheme`; the amount is lowered when needed to keep muted text at 4.5:1). Applies to detail and watch pages.
 - Banner image rendered as a **duotone** in the show colour and `--ink` (CSS `mix-blend-mode` or an SVG filter), instead of the usual black gradient fade.
 - Cover overlaps the banner bottom-left; title in Dela Gothic One, native title below it.
 - Actions: "Add to watchlist" (paper button), "Watch trailer", "Where to watch" (outline buttons). Button text says exactly what happens; no arrows or icons glued to every label.
@@ -170,7 +171,7 @@ On mobile the spread collapses to a 2-column panel stack with the same angled gu
 ### Screentone
 
 - One reusable `Screentone` component/CSS class: a `radial-gradient` dot pattern in `--tone` on `--ink`.
-- Use it for loading skeletons (dots instead of grey shimmer), empty states, image placeholders, and the gutters of the season spread.
+- Use it for loading skeletons (dots instead of grey shimmer), empty states, image placeholders, and the gutters of the season spread. Hovering or focusing a spread panel tints the gutter dots around it with that show's colour.
 
 ### Motion
 

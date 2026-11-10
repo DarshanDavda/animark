@@ -4,8 +4,8 @@ import Screentone from "@/components/Screentone";
 import { readableAccent } from "@/lib/color";
 import { displayTitle, metaLine, scoreLabel } from "@/lib/format";
 
-// Poster card: no box, no shadow. Hover or focus shows a 3px bar in the
-// show's colour under the image and fades the score in.
+// Poster card: no box, no shadow. A 3px bar in the show's colour always sits
+// under the image; hover or focus fades the score in.
 export default function AnimeCard({ anime, label, footer, className = "w-36 shrink-0 sm:w-40" }) {
   const title = displayTitle(anime.title);
   const score = scoreLabel(anime.averageScore);
@@ -37,7 +37,7 @@ export default function AnimeCard({ anime, label, footer, className = "w-36 shri
         )}
         <span
           aria-hidden="true"
-          className="mt-1 block h-[3px] bg-[var(--show)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+          className="mt-1 block h-[3px] bg-[var(--show)]"
         />
       </div>
       <h3 className="line-clamp-2 text-base font-medium leading-snug text-paper">{title}</h3>
