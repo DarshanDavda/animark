@@ -161,6 +161,33 @@ def test_progress_scales_watching_and_dropped(model):
     assert model.entry_weight(WatchEntry(1, "dropped", 11), row) > model.entry_weight(WatchEntry(1, "dropped", 1), row)
 
 
+# ---- title search ------------------------------------------------------------
+
+
+def test_search_titles_matches_the_start_of_any_word(model):
+    assert set(model.search_titles("psy")) == {1, 2, 3, 4}  # "Psychic Fighter N"
+    assert set(model.search_titles("rom")) == {5, 6, 7, 8}  # "School Romance N"
+    assert set(model.search_titles("fighter 2")) == {2}  # every word must match
+    assert model.search_titles("zzz") == []
+    assert model.search_titles("   ") == []
+
+
+def test_search_titles_is_case_insensitive_and_ignores_punctuation(model):
+    assert set(model.search_titles("GOAL ru")) == {9, 10, 11, 12}
+    assert set(model.search_titles("school-romance")) == {5, 6, 7, 8}
+
+
+def test_search_titles_does_not_match_the_middle_of_a_word(model):
+    assert model.search_titles("ighter") == []
+    assert model.search_titles("sych") == []
+
+
+def test_search_titles_puts_titles_that_start_with_the_query_first_then_popularity(model):
+    got = model.search_titles("school")
+    assert got == [5, 6, 7, 8]  # all start with it; popularity falls as the id rises
+    assert model.search_titles("school", limit=2) == [5, 6]
+
+
 # ---- ratings feed the profile ------------------------------------------------
 
 

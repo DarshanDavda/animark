@@ -42,6 +42,17 @@ export async function similar(req, res, next) {
   }
 }
 
+// AniList's search only half-supports partial words ("fri" finds nothing, "frieren" does). When it
+// has no results for a plain text search, look for shows whose titles start with the typed words in
+// the recommender's catalogue. AniList errors are not swallowed here: they throw before this runs.
+async function searchWithFallback(filters) {
+  const data = await anilist.searchAnime(filters);
+  const plain = !filters.genre && !filters.year && !filters.season && !filters.format && !filters.status;
+  if (data.results.length > 0 || !plain || filters.page !== 1 || filters.q.length < 2) return data;
+  const results = await recommender.searchTitles(filters.q);
+  return results.length > 0 ? { results, page: 1, hasNextPage: false, total: results.length } : data;
+}
+
 const SEASONS =["WINTER", "SPRING", "SUMMER", "FALL"];
 const FORMATS = ["TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC"];
 const STATUSES = ["RELEASING", "FINISHED", "NOT_YET_RELEASED", "CANCELLED", "HIATUS"];
@@ -80,5 +91,5 @@ export function search(req, res, next) {
     // Best match only makes sense with a search term.
     sort: sortRaw === "SEARCH_MATCH" && !q ? "POPULARITY_DESC" : sortRaw || (q ? "SEARCH_MATCH" : "POPULARITY_DESC"),
   };
-  return handler(() => anilist.searchAnime(filters))(req, res, next);
+  return handler(() => searchWithFallback(filters))(req, res, next);
 }

@@ -48,6 +48,14 @@ class ResultOut(BaseModel):
     reason: str
 
 
+class TitleHit(BaseModel):
+    anilist_id: int
+
+
+class TitlesOut(BaseModel):
+    results: list[TitleHit]
+
+
 class ResultsOut(BaseModel):
     results: list[ResultOut]
 
@@ -78,6 +86,11 @@ def create_app(model: Model | None = None) -> FastAPI:
     def health():
         m = app.state.model
         return {"status": "ok" if m else "no_model", "shows": len(m) if m else 0, "weights": m.meta.get("weights") if m else None}
+
+    @app.get("/titles", response_model=TitlesOut)
+    def titles(q: str = Query(min_length=2, max_length=100), limit: int = Query(24, ge=1, le=50)):
+        """Shows whose titles start with the typed words. Backs the search page when AniList finds nothing."""
+        return {"results": [{"anilist_id": i} for i in current().search_titles(q, limit)]}
 
     @app.get("/similar/{anilist_id}", response_model=ResultsOut)
     def similar(anilist_id: int, limit: int = Query(20, ge=1, le=50), mmr_lambda: float | None = Query(None, ge=0, le=1)):

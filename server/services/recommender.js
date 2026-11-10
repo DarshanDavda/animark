@@ -38,6 +38,26 @@ async function withCards(results) {
   return results.filter((r) => cards.has(r.anilist_id)).map((r) => ({ ...cards.get(r.anilist_id), reason: r.reason }));
 }
 
+// Shows whose titles start with the typed words, as AniList cards, most popular first.
+// AniList's own search is patchy for partial words ("fri" finds nothing, "frieren" does), so the
+// search falls back to this when AniList returns no results. A recommender problem just means no
+// extra results; an AniList problem while fetching the cards is thrown, so it shows as an error
+// and is never mistaken for "no matches".
+export async function searchTitles(q, limit = 24) {
+  let ids = [];
+  try {
+    ids = await getOrSet(`rec:v2:titles:${q.toLowerCase()}:${limit}`, TTL.similar, async () => {
+      const { results } = await call(`/titles?q=${encodeURIComponent(q)}&limit=${limit}`);
+      return results.map((r) => r.anilist_id);
+    });
+  } catch (err) {
+    console.warn("Recommender title search unavailable:", err.message);
+  }
+  if (ids.length === 0) return [];
+  const cards = await anilist.getCards(ids);
+  return ids.filter((id) => cards.has(id)).map((id) => cards.get(id));
+}
+
 export async function similarTo(animeId, limit = 20) {
   try {
     const results = await getOrSet(`rec:v2:similar:${animeId}:${limit}`, TTL.similar, async () => (await call(`/similar/${animeId}?limit=${limit}`)).results);

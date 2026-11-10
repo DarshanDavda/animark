@@ -37,6 +37,7 @@ uvicorn main:app --reload --port 8000
 ```
 
 - `GET /health`
+- `GET /titles?q=fri&limit=24`: shows whose title words start with the typed words ("fri" finds Frieren), most popular first; the Express search falls back to this when AniList finds nothing
 - `GET /similar/{anilist_id}?limit=20`
 - `POST /continue` with the same watchlist body: the next sequel to watch for each completed show, and for a watching show once it is at 80% of its episodes or within 2 episodes of the end ("Sequel to Naruto")
 - `POST /recommend` with `{"watchlist": [{"anilist_id": 21507, "status": "completed", "progress": 12}], "limit": 20}`

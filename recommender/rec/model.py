@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 
 import numpy as np
@@ -25,6 +26,8 @@ from .config import (
 from .features import build_features
 from .franchise import build_franchises
 from .similarity import top_neighbours
+
+_WORD = re.compile(r"[^\W_]+")  # runs of letters and digits, any script
 
 # Which kind of entry stands for a franchise, and which sequel to suggest first.
 FORMAT_PRIORITY = {"TV": 0, "TV_SHORT": 1, "ONA": 2, "MOVIE": 3, "OVA": 4}
@@ -68,6 +71,13 @@ class Model:
         self.titles = [
             (en or ro or f"Anime {i}") for en, ro, i in zip(self.df["title_english"], self.df["title_romaji"], self.ids)
         ]
+        # Title search: each show's English and romaji titles, case-folded, and the words in them.
+        self.title_text = [
+            [t.casefold() for t in (en, ro) if isinstance(t, str) and t]
+            for en, ro in zip(self.df["title_english"], self.df["title_romaji"])
+        ]
+        self.title_words = [{w for t in texts for w in _WORD.findall(t)} for texts in self.title_text]
+        self.popularity = pd.to_numeric(self.df["popularity"], errors="coerce").fillna(0).to_numpy()
         self.genres = [list(g) if g is not None else [] for g in self.df["genres"]]
         self.episodes = self.df["episodes"].to_numpy()
 
@@ -150,6 +160,26 @@ class Model:
             rows = [int(r) for r in valid]
             relevance = scores[valid].astype(np.float32)
         return [(rows[i], float(relevance[i])) for i in self._mmr(rows, relevance, limit, lam)]
+
+    # ---- title search ----------------------------------------------------
+
+    def search_titles(self, query: str, limit: int = 24) -> list[int]:
+        """AniList ids of shows whose title words start with every word of `query`, best first.
+
+        "fri" finds "Sousou no Frieren"; "one pi" finds "ONE PIECE". Titles that start with the query come
+        first, then the most popular. Used when AniList's own search, which is patchy for partial words, has nothing.
+        """
+        words = _WORD.findall(query.casefold())
+        if not words:
+            return []
+        phrase = " ".join(words)
+        hits = []
+        for row, have in enumerate(self.title_words):
+            if all(any(h.startswith(w) for h in have) for w in words):
+                starts = any(" ".join(_WORD.findall(t)).startswith(phrase) for t in self.title_text[row])
+                hits.append((0 if starts else 1, -float(self.popularity[row]), row))
+        hits.sort()
+        return [int(self.ids[row]) for _, _, row in hits[:limit]]
 
     # ---- similar shows ----------------------------------------------------
 

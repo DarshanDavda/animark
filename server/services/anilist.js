@@ -33,7 +33,7 @@ async function query(gql, variables, attempt = 0) {
   }
 
   const body = await res.json().catch(() => null);
-  if (!res.ok || !body || body.errors) {
+  if (!res.ok || !body || body.errors || !body.data) {
     const first = body?.errors?.[0];
     if (first?.status === 404) throw upstreamError("Anime not found", 404);
     throw new Error(first?.message || `AniList responded with ${res.status}`);

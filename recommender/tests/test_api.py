@@ -104,3 +104,16 @@ def test_rating_changes_the_recommendations(client):
     loved = top_score([liked, {"anilist_id": 5, "status": "completed", "progress": 12, "rating": 10}])
     hated = top_score([liked, {"anilist_id": 5, "status": "completed", "progress": 12, "rating": 1}])
     assert hated < plain < loved
+
+
+def test_titles_search(client):
+    res = client.get("/titles", params={"q": "rom", "limit": 2})
+    assert res.status_code == 200
+    assert [r["anilist_id"] for r in res.json()["results"]] == [5, 6]
+    assert client.get("/titles", params={"q": "zzzz"}).json() == {"results": []}
+
+
+def test_titles_search_validates_input(client):
+    assert client.get("/titles").status_code == 422
+    assert client.get("/titles", params={"q": "a"}).status_code == 422
+    assert client.get("/titles", params={"q": "ab", "limit": 51}).status_code == 422

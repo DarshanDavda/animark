@@ -47,7 +47,7 @@ async function Results({ searchParams }) {
       <Notice>
         {err.status === 400
           ? "Some of these filters aren't valid. Clear the filters and try again."
-          : "Couldn't load search results. Check your connection and try again."}
+          : "Couldn't load results. Try again."}
       </Notice>
     );
   }
