@@ -47,6 +47,11 @@ The default is 0.5; change it for the whole service with the `MMR_LAMBDA` enviro
 Statuses: `completed` and `watching` count for a show, `plan_to_watch` a little, `dropped` against.
 Shows already on the list are never returned.
 
+Each watchlist item may also carry the user's `rating` (1 to 10), with or without a status (a show can be rated
+without being on the list). A clear rating replaces the status weight: 8, 9 and 10 pull harder than `completed`
+(1.2, 1.4, 1.6) and 1 to 4 push away (-0.6 down to -1.2). 5 to 7 change nothing, and no rating keeps the status
+weight. The weights are `RATING_WEIGHTS` in `rec/config.py`.
+
 ## Test and evaluate
 
 ```

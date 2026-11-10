@@ -257,3 +257,42 @@ export async function getCards(ids) {
   }
   return out;
 }
+
+const SCHEDULE_QUERY = `
+  query ($page: Int, $start: Int, $end: Int) {
+    Page(page: $page, perPage: 50) {
+      pageInfo { hasNextPage }
+      airingSchedules(airingAt_greater: $start, airingAt_lesser: $end, sort: TIME) {
+        airingAt
+        episode
+        media {
+          ${CARD_FIELDS}
+          isAdult
+        }
+      }
+    }
+  }
+`;
+
+/**
+ * Episodes airing in [startUnix, endUnix), as { airingAt, episode, anime: card }, earliest first
+ * (most popular first at the same time). `key` names the cached week. Adult titles are left out.
+ */
+export function getSchedule(key, startUnix, endUnix) {
+  return getOrSet(`anilist:schedule:${key}`, TTL.list, async () => {
+    const seen = new Set();
+    const entries = [];
+    for (let page = 1; page <= 12; page++) {
+      const { Page } = await query(SCHEDULE_QUERY, { page, start: startUnix, end: endUnix });
+      for (const s of Page.airingSchedules) {
+        if (!s.media || s.media.isAdult) continue;
+        const dedupe = `${s.media.id}:${s.episode}`;
+        if (seen.has(dedupe)) continue;
+        seen.add(dedupe);
+        entries.push({ airingAt: s.airingAt, episode: s.episode, anime: card(s.media) });
+      }
+      if (!Page.pageInfo.hasNextPage) break;
+    }
+    return entries.sort((a, b) => a.airingAt - b.airingAt || (b.anime.popularity ?? 0) - (a.anime.popularity ?? 0));
+  });
+}

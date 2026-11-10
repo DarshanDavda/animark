@@ -161,6 +161,59 @@ def test_progress_scales_watching_and_dropped(model):
     assert model.entry_weight(WatchEntry(1, "dropped", 11), row) > model.entry_weight(WatchEntry(1, "dropped", 1), row)
 
 
+# ---- ratings feed the profile ------------------------------------------------
+
+
+def weight(model, entry):
+    return model.entry_weight(entry, model.row_of[entry.anilist_id])
+
+
+def test_high_rating_boosts_the_weight(model):
+    done = weight(model, WatchEntry(5, "completed", 12))
+    assert done == 1.0
+    assert weight(model, WatchEntry(5, "completed", 12, 8)) > done
+    assert weight(model, WatchEntry(5, "completed", 12, 10)) > weight(model, WatchEntry(5, "completed", 12, 9)) > weight(model, WatchEntry(5, "completed", 12, 8))
+
+
+def test_low_rating_makes_the_weight_negative_whatever_the_status(model):
+    for status in ("completed", "watching", "plan_to_watch", "dropped"):
+        for rating in (1, 2, 3, 4):
+            assert weight(model, WatchEntry(5, status, 12, rating)) < 0
+    assert weight(model, WatchEntry(5, "completed", 12, 1)) < weight(model, WatchEntry(5, "completed", 12, 4))
+
+
+def test_middle_ratings_and_no_rating_keep_the_status_weight(model):
+    for status, progress in [("completed", 12), ("watching", 3), ("plan_to_watch", 0), ("dropped", 1)]:
+        plain = weight(model, WatchEntry(5, status, progress))
+        assert weight(model, WatchEntry(5, status, progress, None)) == plain
+        for rating in (5, 6, 7):
+            assert weight(model, WatchEntry(5, status, progress, rating)) == plain
+
+
+def test_high_rating_pulls_recommendations_towards_the_show(model):
+    base = [WatchEntry(1, "completed", 12), WatchEntry(5, "completed", 12)]
+    rated = [WatchEntry(1, "completed", 12), WatchEntry(5, "completed", 12, 10)]
+    assert score(model.recommend(rated, limit=11), 7) > score(model.recommend(base, limit=11), 7)
+
+
+def test_low_rating_pushes_recommendations_away_even_for_a_completed_show(model):
+    base = [WatchEntry(1, "completed", 12), WatchEntry(5, "completed", 12)]
+    rated = [WatchEntry(1, "completed", 12), WatchEntry(5, "completed", 12, 2)]
+    assert score(model.recommend(rated, limit=11), 7) < score(model.recommend(base, limit=11), 7)
+    assert score(model.recommend(rated, limit=11), 7) < 0
+
+
+def test_rated_show_without_a_status_still_counts_and_is_not_recommended_back(model):
+    got = model.recommend([WatchEntry(1, None, 0, 10)], limit=11)
+    assert got and not set(ids(got)) & {1, 2}
+    assert model.recommend([WatchEntry(1, None, 0, 2)]) == []  # a dislike alone gives nothing to learn from
+    assert model.recommend([WatchEntry(1, None, 0, 6)]) == []  # a middling rating alone says nothing
+
+
+def test_rated_only_shows_are_ignored_by_continue(model):
+    assert model.continue_story([WatchEntry(1, None, 0, 10)]) == []
+
+
 # ---- continue the story -------------------------------------------------------
 
 

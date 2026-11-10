@@ -17,6 +17,7 @@ from .config import (
     NEIGHBOURS,
     NEIGHBOURS_PATH,
     POOL,
+    RATING_WEIGHTS,
     RELATIONS_PATH,
     STATUS_WEIGHTS,
     mmr_lambda_from_env,
@@ -40,8 +41,9 @@ class Result:
 @dataclass
 class WatchEntry:
     anilist_id: int
-    status: str
+    status: str | None  # None for a show the user rated but never put on their watchlist
     progress: int = 0
+    rating: int | None = None  # the user's own 1-10 score
 
 
 class Model:
@@ -176,7 +178,9 @@ class Model:
     # ---- recommendations from a watchlist ----------------------------------
 
     def entry_weight(self, entry: WatchEntry, row: int) -> float:
-        """How strongly one watchlist entry pulls the profile (negative pushes away)."""
+        """How strongly one entry pulls the profile (negative pushes away). A clear rating beats the status."""
+        if entry.rating in RATING_WEIGHTS:
+            return RATING_WEIGHTS[entry.rating]
         base = STATUS_WEIGHTS.get(entry.status)
         if base is None:
             return 0.0

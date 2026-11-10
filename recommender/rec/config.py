@@ -29,6 +29,10 @@ MIN_TAG_RANK = 20  # AniList tag ranks are percentages; weaker tags are noise
 # "dropped" are scaled by progress (see model.entry_weight).
 STATUS_WEIGHTS = {"completed": 1.0, "watching": 0.8, "plan_to_watch": 0.2, "dropped": -0.8}
 
+# A rating is the user saying outright how they felt, so it replaces the status weight when it's clear:
+# 8-10 pulls harder than "completed", 1-4 pushes away. 5-7 says little, so the status weight stays.
+RATING_WEIGHTS = {10: 1.6, 9: 1.4, 8: 1.2, 4: -0.6, 3: -0.8, 2: -1.0, 1: -1.2}
+
 
 def parse_weights(text: str | None) -> dict[str, float]:
     """Parse "genres=0.3,tags=0.3,studios=0.1,description=0.3" over the defaults."""

@@ -77,7 +77,8 @@ Never add code that scrapes, embeds, proxies or links to episodes from unofficia
 - `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
 - `GET/POST/PATCH/DELETE /api/watchlist`
 - `GET/POST /api/anime/:id/comments`
-- `POST /api/anime/:id/rating`
+- `POST/DELETE /api/anime/:id/rating`, `GET /api/anime/:id/rating` (site average once 3+ ratings, plus your own)
+- `DELETE /api/anime/:id/comments/:commentId`; comments take `?episode=` and `?before=` (20 per page, newest first)
 - `GET /api/recommendations` (proxies to recommender)
 - `GET /api/watch/available`, `GET /api/watch/:anilistId` (official episode lists)
 
@@ -213,4 +214,4 @@ Work one phase at a time. Finish, test and commit before starting the next.
 - [x] **Phase 4 — Auth + watchlist**: signup/login/logout with JWT cookies, protected routes, watchlist CRUD, profile page with status tabs and progress.
 - [x] **Phase 5 — Official free episodes**: whitelist of official YouTube channels and an AniList ID → playlist mapping (server verifies every playlist's channel is whitelisted), YouTube Data API service with 6-hour cache, `/api/watch/*` endpoints, `/watch/[anilistId]/[episode]` page with the IFrame Player API, episode list, prev/next, "This episode can't play here" fallback, watchlist progress updated when an episode ends, "Watch free" button on detail pages and a "Watch free" homepage row.
 - [x] **Phase 6 — Recommender**: FastAPI service, content-based model on genres, tags, studios and synopsis (TF-IDF or embeddings + cosine similarity), "Because you watched X" and "Similar anime" sections; collaborative filtering from watchlists later.
-- [ ] **Phase 7 — Community + polish + deploy**: comments, ratings, schedule page, loading skeletons, SEO metadata, deploy to Vercel + Render + Atlas. Also: Jikan fallback for AniList failures; per-show tab titles with `generateMetadata`; unknown anime ids return HTTP 404 (currently the not-found page streams with status 200).
+- [ ] **Phase 7 — Community + polish + deploy** (comments, ratings and the schedule page are done; ratings feed the recommender profile): loading skeletons, SEO metadata, deploy to Vercel + Render + Atlas. Also: Jikan fallback for AniList failures; per-show tab titles with `generateMetadata`; unknown anime ids return HTTP 404 (currently the not-found page streams with status 200).

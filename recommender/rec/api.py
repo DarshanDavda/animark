@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .model import Model, WatchEntry
 
@@ -17,9 +17,18 @@ Status = Literal["watching", "completed", "plan_to_watch", "dropped"]
 
 
 class WatchlistItem(BaseModel):
+    """One show the user has a relationship with: on their watchlist (status), rated, or both."""
+
     anilist_id: int = Field(gt=0)
-    status: Status
+    status: Status | None = None
     progress: int = Field(default=0, ge=0, le=100000)
+    rating: int | None = Field(default=None, ge=1, le=10)
+
+    @model_validator(mode="after")
+    def needs_status_or_rating(self):
+        if self.status is None and self.rating is None:
+            raise ValueError("Give a status, a rating, or both")
+        return self
 
 
 class RecommendRequest(BaseModel):
@@ -81,13 +90,13 @@ def create_app(model: Model | None = None) -> FastAPI:
     @app.post("/recommend", response_model=ResultsOut)
     def recommend(body: RecommendRequest):
         m = current()
-        entries = [WatchEntry(i.anilist_id, i.status, i.progress) for i in body.watchlist]
+        entries = [WatchEntry(i.anilist_id, i.status, i.progress, i.rating) for i in body.watchlist]
         return {"results": [r.__dict__ for r in m.recommend(entries, body.limit, body.mmr_lambda)]}
 
     @app.post("/continue", response_model=ResultsOut)
     def continue_story(body: ContinueRequest):
         m = current()
-        entries = [WatchEntry(i.anilist_id, i.status, i.progress) for i in body.watchlist]
+        entries = [WatchEntry(i.anilist_id, i.status, i.progress, i.rating) for i in body.watchlist]
         return {"results": [r.__dict__ for r in m.continue_story(entries, body.limit)]}
 
     return app

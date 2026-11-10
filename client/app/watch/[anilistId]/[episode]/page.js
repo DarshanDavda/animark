@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Comments from "@/components/Comments";
 import Notice from "@/components/Notice";
 import Screentone from "@/components/Screentone";
 import WatchPlayer from "@/components/WatchPlayer";
@@ -34,7 +35,8 @@ async function Watch({ params }) {
     <div className="mx-auto max-w-6xl px-4 py-6" style={{ "--show": readableAccent(anime.coverImage?.color) }}>
       <h1 className="font-display mb-4 text-[28px] sm:text-[40px]">{title}</h1>
       <WatchPlayer animeId={anime.id} title={title} episodes={official.episodes} current={current} />
-      <p className="mt-6 max-w-[68ch] text-sm text-muted">
+      <Comments key={current} animeId={anime.id} episode={current} hiddenUntilShown />
+      <p className="mt-10 max-w-[68ch] text-sm text-muted">
         Free episodes are streamed from {official.channel.name} on YouTube, the official publisher.{" "}
         <Link href={`/anime/${anime.id}`} className="underline underline-offset-4 hover:text-paper">
           Back to the show

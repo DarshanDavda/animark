@@ -48,13 +48,19 @@ export async function similarTo(animeId, limit = 20) {
   }
 }
 
-// Shared by the two watchlist-based lists. `entries` are watchlist rows: { animeId, status, progress }.
+// Shared by the two watchlist-based lists. `entries` are watchlist rows with the user's rating: { animeId, status, progress, rating }.
+// A rated show that isn't on the watchlist has status null.
 async function forWatchlist(kind, path, userId, entries, limit) {
   if (entries.length === 0) return [];
-  const items = entries.slice(0, 2000).map((e) => ({ anilist_id: e.animeId, status: e.status, progress: e.progress ?? 0 }));
+  const items = entries.slice(0, 2000).map((e) => ({
+    anilist_id: e.animeId,
+    status: e.status ?? null,
+    progress: e.progress ?? 0,
+    rating: e.rating ?? null,
+  }));
   const fingerprint = crypto
     .createHash("sha1")
-    .update(items.map((i) => `${i.anilist_id}:${i.status}:${i.progress}`).sort().join(","))
+    .update(items.map((i) => `${i.anilist_id}:${i.status}:${i.progress}:${i.rating}`).sort().join(","))
     .digest("hex")
     .slice(0, 16);
   try {

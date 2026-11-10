@@ -132,3 +132,9 @@ export async function remove(req, res) {
   await WatchlistEntry.deleteOne({ userId: req.user._id, animeId });
   res.json({ ok: true });
 }
+
+// Just { animeId, status } for every entry: cheap, no AniList lookups. Used to mark shows elsewhere (the schedule).
+export async function ids(req, res) {
+  const entries = await WatchlistEntry.find({ userId: req.user._id }).select("animeId status").lean();
+  res.json(entries.map((e) => ({ animeId: e.animeId, status: e.status })));
+}

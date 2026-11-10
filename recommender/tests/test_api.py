@@ -80,3 +80,27 @@ def test_mmr_lambda_is_validated(client):
     assert client.get("/similar/1?mmr_lambda=1.5").status_code == 422
     assert client.post("/recommend", json={"watchlist": [], "mmr_lambda": -0.1}).status_code == 422
     assert client.get("/similar/1?mmr_lambda=0.5").status_code == 200
+
+
+def test_ratings_are_accepted_with_or_without_a_status(client):
+    ok = {"watchlist": [{"anilist_id": 1, "rating": 9}, {"anilist_id": 5, "status": "completed", "progress": 12, "rating": 3}]}
+    assert client.post("/recommend", json=ok).status_code == 200
+    assert client.post("/continue", json=ok).status_code == 200
+
+
+def test_rating_must_be_1_to_10_and_an_item_needs_something(client):
+    for rating in (0, 11, 5.5):
+        assert client.post("/recommend", json={"watchlist": [{"anilist_id": 1, "rating": rating}]}).status_code == 422
+    assert client.post("/recommend", json={"watchlist": [{"anilist_id": 1}]}).status_code == 422
+
+
+def test_rating_changes_the_recommendations(client):
+    def top_score(watchlist):
+        results = client.post("/recommend", json={"watchlist": watchlist, "limit": 11, "mmr_lambda": 1}).json()["results"]
+        return next(r["score"] for r in results if r["anilist_id"] == 7)
+
+    liked = {"anilist_id": 1, "status": "completed", "progress": 12}
+    plain = top_score([liked, {"anilist_id": 5, "status": "completed", "progress": 12}])
+    loved = top_score([liked, {"anilist_id": 5, "status": "completed", "progress": 12, "rating": 10}])
+    hated = top_score([liked, {"anilist_id": 5, "status": "completed", "progress": 12, "rating": 1}])
+    assert hated < plain < loved

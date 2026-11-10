@@ -4,13 +4,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AnimeCard from "@/components/AnimeCard";
 import Carousel from "@/components/Carousel";
+import Comments from "@/components/Comments";
+import RatingPanel from "@/components/RatingPanel";
 import Notice from "@/components/Notice";
 import Screentone from "@/components/Screentone";
 import TrailerButton from "@/components/TrailerButton";
 import WatchlistControl from "@/components/WatchlistControl";
 import { apiGet, ApiError } from "@/lib/api";
 import { readableAccent } from "@/lib/color";
-import { displayTitle, metaLine, nativeTitle, scoreLabel, sentenceCase, seasonLabel, statusLabel } from "@/lib/format";
+import { displayTitle, metaLine, nativeTitle, sentenceCase, seasonLabel, statusLabel } from "@/lib/format";
 
 function Skeleton() {
   return <Screentone className="h-72" aria-busy="true" />;
@@ -52,6 +54,8 @@ async function Detail({ params }) {
   const officialPromise = apiGet(`/api/watch/${encodeURIComponent(id)}`).catch(() => null);
   // Same for similar shows: the server returns an empty list when the recommender is down.
   const similarPromise = apiGet(`/api/anime/${encodeURIComponent(id)}/similar`).catch(() => []);
+  // The site's own rating summary is optional too.
+  const ratingPromise = apiGet(`/api/anime/${encodeURIComponent(id)}/rating`).catch(() => ({ average: null, count: 0 }));
   try {
     a = await apiGet(`/api/anime/${encodeURIComponent(id)}`);
   } catch (err) {
@@ -65,10 +69,10 @@ async function Detail({ params }) {
 
   const official = await officialPromise;
   const similar = await similarPromise;
+  const rating = await ratingPromise;
   const firstEpisode = official?.episodes?.[0];
   const title = displayTitle(a.title);
   const accent = readableAccent(a.coverImage?.color);
-  const score = scoreLabel(a.averageScore);
   const studio = a.studios.map((s) => s.name).join(", ");
   const season = [seasonLabel(a.season), a.year].filter(Boolean).join(" ");
 
@@ -120,17 +124,7 @@ async function Detail({ params }) {
           </section>
 
           <dl className="space-y-3">
-            <Fact label="Score">
-              {score && (
-                <div>
-                  <span className="font-bold">{score}</span>
-                  <span className="text-muted"> out of 10</span>
-                  <div className="mt-1 h-[3px] w-full bg-tone">
-                    <div className="h-full bg-[var(--show)]" style={{ width: `${a.averageScore}%` }} />
-                  </div>
-                </div>
-              )}
-            </Fact>
+            <RatingPanel key={a.id} animeId={a.id} anilistScore={a.averageScore} initial={{ average: rating.average, count: rating.count }} />
             <Fact label="Status">{statusLabel(a.status)}</Fact>
             <Fact label="Studio">{studio}</Fact>
             <Fact label="Season">{season}</Fact>
@@ -182,6 +176,7 @@ async function Detail({ params }) {
           </section>
         )}
 
+        <Comments key={a.id} animeId={a.id} />
       </div>
 
       {a.relations.length > 0 && (
