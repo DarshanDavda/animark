@@ -13,7 +13,7 @@ const paperButton = "rounded-sm bg-paper px-4 py-2 font-bold text-ink disabled:o
 // The detail page's watchlist control. Logged out it sends you to log in and
 // back here. Logged in it shows your status in the show's colour (--show is set
 // by the page), a menu to change it, and episode progress while you're watching.
-export default function WatchlistControl({ animeId, episodes }) {
+export default function WatchlistControl({ animeId, episodes, maxProgress, aired }) {
   const { user, loading, expire } = useAuth();
   const toast = useToast();
   const [entry, setEntry] = useState(undefined); // undefined = not loaded yet, null = not on the list
@@ -89,7 +89,7 @@ export default function WatchlistControl({ animeId, episodes }) {
   }
 
   function setProgress(value) {
-    const max = episodes || 100000;
+    const max = maxProgress ?? 100000; // for a show still airing: the latest aired episode (the server enforces it too)
     const progress = Math.max(0, Math.min(max, Math.round(value)));
     if (Number.isNaN(progress) || progress === entry.progress) return;
     run(async () => setEntry(await userSend("PATCH", `/api/watchlist/${animeId}`, { progress })));
@@ -187,7 +187,7 @@ export default function WatchlistControl({ animeId, episodes }) {
               type="number"
               inputMode="numeric"
               min={0}
-              max={episodes || undefined}
+              max={maxProgress ?? undefined}
               defaultValue={entry.progress}
               disabled={busy}
               onBlur={(e) => setProgress(e.target.valueAsNumber)}
@@ -197,15 +197,15 @@ export default function WatchlistControl({ animeId, episodes }) {
             <button
               type="button"
               aria-label="One episode more"
-              disabled={busy || (episodes && entry.progress >= episodes)}
+              disabled={busy || (maxProgress != null && entry.progress >= maxProgress)}
               onClick={() => setProgress(entry.progress + 1)}
               className="size-8 rounded-sm border border-tone font-bold hover:border-paper disabled:opacity-40"
             >
               +
             </button>
-            {episodes && <span className="text-muted">of {episodes}</span>}
+            {(aired != null || episodes) && <span className="text-muted">of {aired != null ? `${aired} aired` : episodes}</span>}
           </div>
-          {episodes && <ProgressBar value={entry.progress} max={episodes} className="mt-2 max-w-xs" />}
+          {(episodes || maxProgress) && <ProgressBar value={entry.progress} max={episodes || maxProgress} className="mt-2 max-w-xs" />}
         </div>
       )}
     </>

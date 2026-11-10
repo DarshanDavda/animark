@@ -120,14 +120,15 @@ export default function WatchPlayer({ animeId, title, episodes, current }) {
     try {
       const { entry } = await userGet(`/api/watchlist/${animeId}`);
       if (!entry) {
-        await userSend("POST", "/api/watchlist", { animeId, status: "watching", progress: ep.episode });
-        toast(`Added to watchlist, watched episode ${ep.episode}`);
+        const added = await userSend("POST", "/api/watchlist", { animeId, status: "watching", progress: ep.episode });
+        toast(`Added to watchlist, watched episode ${added.progress}`);
       } else if (entry.progress < ep.episode) {
-        await userSend("PATCH", `/api/watchlist/${animeId}`, {
+        // The server caps progress at what has aired, so report what it saved.
+        const saved = await userSend("PATCH", `/api/watchlist/${animeId}`, {
           progress: ep.episode,
           ...(entry.status === "plan_to_watch" || entry.status === "dropped" ? { status: "watching" } : {}),
         });
-        toast(`Progress saved: episode ${ep.episode}`);
+        toast(`Progress saved: episode ${saved.progress}`);
       }
     } catch (err) {
       expire(err);

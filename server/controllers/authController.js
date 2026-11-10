@@ -1,5 +1,7 @@
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
+import WatchlistEntry from "../models/WatchlistEntry.js";
+import * as anilist from "../services/anilist.js";
 import { setAuthCookie, clearAuthCookie } from "../middleware/auth.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -8,7 +10,7 @@ const BCRYPT_ROUNDS = 12;
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", BCRYPT_ROUNDS);
 
 const str = (v) => (typeof v === "string" ? v : "");
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, avatar: u.avatar });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, avatar: u.avatar, avatarAnimeId: u.avatarAnimeId ?? null });
 
 export async function signup(req, res) {
   const name = str(req.body?.name).trim();
@@ -54,6 +56,33 @@ export async function login(req, res) {
 export function logout(req, res) {
   clearAuthCookie(res);
   res.json({ ok: true });
+}
+
+// PATCH /api/auth/avatar { animeId } picks a show from the user's own watchlist as their avatar (its
+// cover, looked up on AniList here, never taken from the client); { animeId: null } goes back to the initial.
+export async function setAvatar(req, res) {
+  const { animeId } = req.body ?? {};
+  if (animeId === null) {
+    req.user.avatar = null;
+    req.user.avatarAnimeId = null;
+    await req.user.save();
+    return res.json(publicUser(req.user));
+  }
+  if (!Number.isInteger(animeId) || animeId < 1) return res.status(400).json({ error: "Choose a show from your watchlist" });
+  const onList = await WatchlistEntry.exists({ userId: req.user._id, animeId });
+  if (!onList) return res.status(400).json({ error: "That show isn't on your watchlist" });
+  let card;
+  try {
+    card = (await anilist.getCards([animeId])).get(animeId);
+  } catch {
+    return res.status(502).json({ error: "Couldn't reach AniList right now. Try again in a minute." });
+  }
+  const image = card?.coverImage?.large;
+  if (!image) return res.status(404).json({ error: "That show has no cover image" });
+  req.user.avatar = image;
+  req.user.avatarAnimeId = animeId;
+  await req.user.save();
+  res.json(publicUser(req.user));
 }
 
 // Always 200: { user } when logged in, { user: null } when not. "Who am I" is a normal question for a

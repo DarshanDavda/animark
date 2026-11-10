@@ -5,13 +5,18 @@ import AnimeCard from "@/components/AnimeCard";
 import Screentone from "@/components/Screentone";
 import Notice from "@/components/Notice";
 import PersonalRow from "@/components/PersonalRow";
-import { apiGet } from "@/lib/api";
+import { connection } from "next/server";
+import { cachedGet } from "@/lib/cached";
+
+// A failed load must never become part of the prerendered page (it would stay until the next deploy), so
+// the error state waits for a real request: `connection()` pushes the rest of the render to request time.
 
 async function Spread() {
   let shows;
   try {
-    shows = await apiGet("/api/anime/seasonal");
+    shows = await cachedGet("/api/anime/seasonal");
   } catch {
+    await connection();
     return <Notice>Couldn&apos;t load this season&apos;s shows. Check your connection and try again.</Notice>;
   }
   if (shows.length === 0) return <Notice>No shows are listed for this season yet.</Notice>;
@@ -21,8 +26,9 @@ async function Spread() {
 async function Row({ title, path, seeAllHref }) {
   let shows;
   try {
-    shows = await apiGet(path);
+    shows = await cachedGet(path);
   } catch {
+    await connection();
     return (
       <section className="mx-auto max-w-6xl px-4 py-6">
         <h2 className="mb-3 text-xl font-bold">{title}</h2>

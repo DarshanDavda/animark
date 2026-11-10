@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import AnimeCard from "@/components/AnimeCard";
+import Avatar from "@/components/Avatar";
+import EpisodeControl from "@/components/EpisodeControl";
 import Notice from "@/components/Notice";
 import ProgressBar from "@/components/ProgressBar";
 import Screentone from "@/components/Screentone";
@@ -25,113 +27,113 @@ function Progress({ entry }) {
   const episodes = entry.anime?.episodes;
   return (
     <div className="mt-1">
-      <p className="text-sm text-muted" role="status">
-        {progressLabel(entry.progress, episodes)}
-      </p>
+      <p className="text-sm text-muted">{progressLabel(entry.progress, episodes)}</p>
       {episodes ? <ProgressBar value={entry.progress} max={episodes} className="mt-1" /> : null}
     </div>
   );
 }
 
-const textButton = "text-sm text-paper underline underline-offset-4 hover:no-underline disabled:opacity-60";
+// One card. In the Watching tab the episode control sits at the bottom of the card, so controls line up
+// across a row whatever the title length; other tabs show the plain progress text.
+function Entry({ entry, onChange }) {
+  const watching = entry.status === "watching";
+  const footer = watching ? null : <Progress entry={entry} />;
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex-1">
+        {entry.anime ? (
+          <AnimeCard anime={entry.anime} className="w-full" footer={footer} />
+        ) : (
+          // AniList was unreachable when this list loaded: still link to the show.
+          <Link href={`/anime/${entry.animeId}`} className="block w-full">
+            <Screentone className="aspect-[2/3] rounded-[4px]" />
+            <p className="mt-1 text-base font-medium">Show {entry.animeId}</p>
+            {footer}
+          </Link>
+        )}
+      </div>
+      {watching && <EpisodeControl entry={entry} onChange={onChange} />}
+    </div>
+  );
+}
 
-// "+1 episode" under a card in the Watching tab. It updates the entry in place and stops at the
-// show's episode count; reaching the last episode asks whether to mark the show completed.
-function EpisodeStepper({ entry, onChange }) {
-  const { expire } = useAuth();
+// Pick one of your watchlist shows as your avatar (its cover, cropped to the avatar shape) or go back to your initial.
+function AvatarPicker({ entries }) {
+  const { user, expire, updateUser } = useAuth();
   const toast = useToast();
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const episodes = entry.anime?.episodes ?? null;
-  const atEnd = episodes !== null && entry.progress >= episodes;
+  const choices = entries.filter((e) => e.anime?.coverImage?.large);
 
-  async function patch(body, afterMessage) {
+  async function choose(animeId, message) {
     setBusy(true);
     try {
-      onChange(await userSend("PATCH", `/api/watchlist/${entry.animeId}`, body));
-      if (afterMessage) toast(afterMessage);
-      return true;
+      updateUser(await userSend("PATCH", "/api/auth/avatar", { animeId }));
+      toast(message);
     } catch (err) {
       expire(err);
-      toast(
-        err.status === 401
-          ? "Your session has expired. Log in again."
-          : err.status === 0
-            ? "Couldn't reach the server. Check your connection and try again."
-            : `Couldn't update your watchlist. ${err.message}`,
-      );
-      return false;
+      toast(err.status === 0 ? "Couldn't reach the server. Check your connection and try again." : `Couldn't change your avatar. ${err.message}`);
     } finally {
       setBusy(false);
     }
   }
 
-  async function addEpisode() {
-    if (atEnd) return;
-    const ok = await patch({ progress: entry.progress + 1 });
-    if (ok && episodes !== null && entry.progress + 1 >= episodes) setAsking(true);
-  }
-
-  async function complete() {
-    if (await patch({ status: "completed" }, "Marked as completed")) setAsking(false);
-  }
-
-  if (asking) {
-    return (
-      <div className="mt-1 text-sm">
-        <p>That was the last episode. Mark it as completed?</p>
-        <p className="mt-1 flex gap-4">
-          <button type="button" onClick={complete} disabled={busy} className={textButton}>
-            Mark as completed
-          </button>
-          <button type="button" onClick={() => setAsking(false)} disabled={busy} className="text-muted underline underline-offset-4 hover:text-paper">
-            Not yet
-          </button>
-        </p>
-      </div>
-    );
-  }
-  if (atEnd) {
-    return (
-      <p className="mt-1">
-        <button type="button" onClick={complete} disabled={busy} className={textButton}>
-          Mark as completed
+  return (
+    <section aria-labelledby="avatar-h" className="mt-6">
+      <h2 id="avatar-h" className="mb-2 text-xl font-bold">
+        Avatar
+      </h2>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Avatar name={user.name} image={user.avatar} size={64} />
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="avatar-choices"
+          className="rounded-sm border border-tone px-4 py-2 font-bold text-paper hover:border-paper"
+        >
+          Change avatar
         </button>
-      </p>
-    );
-  }
-  return (
-    <p className="mt-1">
-      <button type="button" onClick={addEpisode} disabled={busy} className={textButton}>
-        +1 episode
-        <span className="sr-only"> for {entry.anime ? displayTitle(entry.anime.title) : `show ${entry.animeId}`}</span>
-      </button>
-    </p>
-  );
-}
-
-function Entry({ entry, onChange }) {
-  // Only the Watching tab has the stepper.
-  const stepper = entry.status === "watching" ? <EpisodeStepper entry={entry} onChange={onChange} /> : null;
-  const footer = <Progress entry={entry} />;
-  // AniList was unreachable when this list loaded: still link to the show.
-  if (!entry.anime) {
-    return (
-      <>
-        <Link href={`/anime/${entry.animeId}`} className="block w-full">
-          <Screentone className="aspect-[2/3] rounded-[4px]" />
-          <p className="mt-1 text-base font-medium">Show {entry.animeId}</p>
-          {footer}
-        </Link>
-        {stepper}
-      </>
-    );
-  }
-  return (
-    <>
-      <AnimeCard anime={entry.anime} className="w-full" footer={footer} />
-      {stepper}
-    </>
+        {user.avatar && (
+          <button type="button" disabled={busy} onClick={() => choose(null, "Avatar reset to your initial")} className="text-muted underline underline-offset-4 hover:text-paper disabled:opacity-60">
+            Use my initial
+          </button>
+        )}
+      </div>
+      {open && (
+        <div id="avatar-choices" className="mt-4">
+          {choices.length === 0 ? (
+            <p className="text-muted">Add a show to your watchlist, then you can use its cover as your avatar.</p>
+          ) : (
+            <>
+              <p className="mb-2 text-muted">Choose a show from your watchlist.</p>
+              <ul className="flex flex-wrap gap-3">
+                {choices.map((e) => {
+                  const title = displayTitle(e.anime.title);
+                  const current = user.avatarAnimeId === e.animeId;
+                  return (
+                    <li key={e.animeId} style={{ "--show": readableAccent(e.anime.coverImage?.color) }}>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-pressed={current}
+                        aria-label={`Use ${title} as your avatar`}
+                        title={title}
+                        onClick={() => choose(e.animeId, "Avatar changed")}
+                        className="block rounded-sm pb-1 disabled:opacity-60"
+                      >
+                        <Avatar name={user.name} image={e.anime.coverImage.large} size={56} />
+                        <span aria-hidden="true" className={`mt-1 block h-[3px] ${current ? "bg-[var(--show)]" : "bg-transparent"}`} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -187,6 +189,8 @@ export default function ProfileView() {
     <div className="mx-auto max-w-6xl px-4 py-10">
       <h1 className="font-display text-[28px] sm:text-[40px]">{user.name}</h1>
       <p className="mt-1 text-muted">{user.email}</p>
+
+      {data && <AvatarPicker entries={entries} />}
 
       <h2 className="mb-3 mt-8 text-xl font-bold">Watchlist</h2>
 

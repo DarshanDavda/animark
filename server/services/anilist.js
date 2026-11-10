@@ -54,6 +54,7 @@ const CARD_FIELDS = `
   popularity
   status
   genres
+  nextAiringEpisode { episode airingAt }
 `;
 
 const LIST_QUERY = `
@@ -127,7 +128,34 @@ function card(m) {
     popularity: m.popularity,
     status: m.status,
     genres: m.genres,
+    nextAiringEpisode: m.nextAiringEpisode ?? null,
   };
+}
+
+const WEEK_SECONDS = 7 * 24 * 60 * 60;
+
+/**
+ * The most episodes a viewer can have watched: for a show that is still airing, the latest episode
+ * that has aired (AniList's next episode minus one); otherwise the episode count, or null if unknown.
+ * Cached copies can be behind, so if the "next" episode's air time has passed, it counts as aired
+ * (and one more for each further week).
+ */
+export function maxProgress(a) {
+  const total = a.episodes ?? null;
+  const next = a.status === "RELEASING" ? a.nextAiringEpisode : null;
+  if (!next?.episode) return total;
+  let aired = next.episode - 1;
+  const now = Date.now() / 1000;
+  if (now >= next.airingAt) aired = next.episode + Math.floor((now - next.airingAt) / WEEK_SECONDS);
+  return total ? Math.min(aired, total) : Math.max(aired, 0);
+}
+
+// Adds the limits at read time, so cached copies never serve a stale "aired" count.
+// `episodesAired` is set only for airing shows (it's what the UI shows as "6 aired").
+function withLimits(a) {
+  const limit = maxProgress(a);
+  const airing = a.status === "RELEASING" && Boolean(a.nextAiringEpisode?.episode);
+  return { ...a, maxProgress: limit, episodesAired: airing ? limit : null };
 }
 
 async function list(key, ttl, variables) {
@@ -153,8 +181,12 @@ export const getTop = () => list("anilist:top", TTL.list, { sort: ["SCORE_DESC"]
 export const getUpcoming = () =>
   list("anilist:upcoming", TTL.list, { status: "NOT_YET_RELEASED", sort: ["POPULARITY_DESC"] });
 
-export function getAnime(id) {
-  return getOrSet(`anilist:anime:${id}`, TTL.detail, async () => {
+export async function getAnime(id) {
+  return withLimits(await getAnimeCached(id));
+}
+
+function getAnimeCached(id) {
+  return getOrSet(`anilist:anime:v2:${id}`, TTL.detail, async () => {
     const { Media: m } = await query(DETAIL_QUERY, { id });
     if (!m || m.isAdult) throw upstreamError("Anime not found", 404);
 
@@ -249,11 +281,11 @@ export async function getCards(ids) {
   const out = new Map();
   for (let i = 0; i < unique.length; i += 50) {
     const chunk = unique.slice(i, i + 50);
-    const cards = await getOrSet(`anilist:cards:${chunk.join(",")}`, 60 * 60, async () => {
+    const cards = await getOrSet(`anilist:cards:v2:${chunk.join(",")}`, 60 * 60, async () => {
       const data = await query(CARDS_QUERY, { ids: chunk, perPage: chunk.length });
       return data.Page.media.map(card);
     });
-    for (const c of cards) out.set(c.id, c);
+    for (const c of cards) out.set(c.id, withLimits(c));
   }
   return out;
 }

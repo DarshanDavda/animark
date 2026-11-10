@@ -40,14 +40,17 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  // Replaces the user with the server's latest copy (e.g. after changing the avatar).
+  const updateUser = useCallback((u) => setUser(u), []);
+
   // Called when a request comes back 401 (e.g. the session expired).
   const expire = useCallback((err) => {
     if (err instanceof ApiError && err.status === 401) setUser(null);
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, signup, logout, expire }),
-    [user, loading, login, signup, logout, expire],
+    () => ({ user, loading, login, signup, logout, expire, updateUser }),
+    [user, loading, login, signup, logout, expire, updateUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

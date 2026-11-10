@@ -221,5 +221,8 @@ Work one phase at a time. Finish, test and commit before starting the next.
   - [x] Per-page tab titles and Open Graph images with `generateMetadata` (detail, watch, search, profile)
   - [x] Unknown anime ids and episode numbers return a real HTTP 404 (`client/proxy.js` checks before the page streams)
   - [x] `/api/auth/me` returns 200 `{ user: null }` when logged out; profile "+1 episode" button; Lighthouse audit of home, detail and watch pages
+  - [x] Profile control: compact "Ep 8 / 220" row with − and + (✓ at the last episode asks "Mark as completed?"); navbar avatar menu (initial in Dela Gothic One in an angled panel, or a watchlist show's cover chosen on the profile page)
+  - [x] Airing limit: progress for a show still airing can't exceed the latest aired episode (`maxProgress` in `server/services/anilist.js`), enforced on every server write; `node scripts/clamp-progress.js` fixes old entries
+  - [x] Performance pass (Lighthouse mobile): fonts no longer preloaded (`preload: false` on Zen Kaku Gothic New), AVIF images with matching `sizes`, homepage data cached by Next (`lib/cached.js`)
   - [ ] Deploy to Vercel + Render + Atlas
   - Later: Jikan fallback for AniList failures. `api.jikan.moe` timed out from the development machine (repeated attempts, 8 to 12 s), so it couldn't be built or tested. Revisit when it's reachable: list and detail endpoints would fall back to Jikan, then map MAL ids to AniList ids with `Media(idMal_in: ...)`.

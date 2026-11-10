@@ -45,6 +45,12 @@ export default function SeasonSpread({ shows }) {
         const title = displayTitle(show.title);
         const accent = readableAccent(show.coverImage?.color);
         const image = i < 3 && show.bannerImage ? show.bannerImage : show.coverImage?.extraLarge;
+        // Panel 1 is the page's largest image: preloaded and fetched at high priority. Panels 2 and 3 are
+        // also on screen at first paint, so they load eagerly; the rest wait until they're near the viewport.
+        const sizes =
+          i === 0
+            ? "(min-width: 1152px) 768px, (min-width: 768px) 66vw, 100vw"
+            : "(min-width: 1152px) 384px, (min-width: 768px) 33vw, 50vw";
         return (
           <Link
             key={show.id}
@@ -61,9 +67,12 @@ export default function SeasonSpread({ shows }) {
                 src={image}
                 alt={`Key art for ${title}`}
                 fill
-                sizes={i === 0 ? "(min-width: 768px) 66vw, 100vw" : "(min-width: 768px) 33vw, 50vw"}
+                sizes={sizes}
                 className="object-cover"
-                priority={i < 2}
+                quality={60}
+                preload={i === 0}
+                fetchPriority={i === 0 ? "high" : undefined}
+                loading={i < 3 ? "eager" : "lazy"}
               />
             )}
             <div className="spread-caption">

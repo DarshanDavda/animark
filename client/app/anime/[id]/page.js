@@ -58,7 +58,7 @@ function Banner({ src, accent, alt }) {
       style={{ backgroundColor: `color-mix(in srgb, ${accent} 55%, var(--ink))` }}
     >
       {src ? (
-        <Image src={src} alt={alt} fill priority sizes="100vw" className="object-cover mix-blend-multiply grayscale" />
+        <Image src={src} alt={alt} fill preload fetchPriority="high" quality={60} sizes="100vw" className="object-cover mix-blend-multiply grayscale" />
       ) : (
         <Screentone className="absolute inset-0 opacity-60" />
       )}
@@ -115,7 +115,7 @@ async function Detail({ params }) {
         <div className="-mt-20 flex flex-col gap-5 sm:-mt-24 sm:flex-row sm:items-end">
           <Screentone className="relative aspect-[2/3] w-36 shrink-0 overflow-hidden rounded-[4px] border border-ink sm:w-48">
             {a.coverImage?.extraLarge && (
-              <Image src={a.coverImage.extraLarge} alt={`Cover art for ${title}`} fill priority sizes="192px" className="object-cover" />
+              <Image src={a.coverImage.extraLarge} alt={`Cover art for ${title}`} fill loading="eager" sizes="(min-width: 640px) 192px, 144px" className="object-cover" />
             )}
           </Screentone>
           <div className="min-w-0 pb-1">
@@ -126,7 +126,7 @@ async function Detail({ params }) {
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <WatchlistControl key={a.id} animeId={a.id} episodes={a.episodes} />
+          <WatchlistControl key={a.id} animeId={a.id} episodes={a.episodes} maxProgress={a.maxProgress} aired={a.episodesAired} />
           {firstEpisode && (
             <Link
               href={`/watch/${a.id}/${firstEpisode.episode}`}

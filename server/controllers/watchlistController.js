@@ -20,11 +20,12 @@ function parseProgress(v) {
   return { ok: true, value: v };
 }
 
-// Episode count for a show, or null if unknown. Throws a 404 error for ids AniList doesn't have;
-// an AniList outage is not treated as "doesn't exist", so saving still works.
+// The most episodes this show can have been watched: its episode count, or for a show still airing the
+// latest aired episode. null if unknown. Throws a 404 error for ids AniList doesn't have; an AniList outage
+// is not treated as "doesn't exist" (undefined: couldn't check), so saving still works.
 async function episodeCount(animeId) {
   try {
-    return (await anilist.getAnime(animeId)).episodes ?? null;
+    return (await anilist.getAnime(animeId)).maxProgress ?? null;
   } catch (err) {
     if (err.status === 404) throw err;
     return undefined; // unknown, couldn't check
@@ -37,6 +38,24 @@ function reconcile(status, progress, episodes) {
   if (episodes && p !== undefined) p = Math.min(p, episodes);
   if (status === "completed" && episodes) p = episodes;
   return p;
+}
+
+/**
+ * Lowers any entry whose progress is above what can have been watched (the show's aired or total
+ * episodes) and saves it. Fixes old data, and any progress written before the limit existed.
+ * `cards` maps AniList id -> anime with `maxProgress`. Returns how many entries changed.
+ */
+export async function clampEntries(entries, cards) {
+  const changes = [];
+  for (const e of entries) {
+    const limit = cards.get(e.animeId)?.maxProgress;
+    if (limit != null && e.progress > limit) {
+      e.progress = limit;
+      changes.push({ updateOne: { filter: { _id: e._id }, update: { $set: { progress: limit } } } });
+    }
+  }
+  if (changes.length) await WatchlistEntry.bulkWrite(changes);
+  return changes.length;
 }
 
 export async function list(req, res) {
@@ -58,6 +77,7 @@ export async function list(req, res) {
     console.error("AniList request failed:", err.message);
     animeUnavailable = true;
   }
+  await clampEntries(entries, cards); // saves any progress that is above what has aired
   res.json({
     entries: entries.map((e) => ({ ...publicEntry(e), anime: cards.get(e.animeId) ?? null })),
     animeUnavailable,
@@ -68,6 +88,14 @@ export async function getOne(req, res) {
   const animeId = parseId(req.params.animeId);
   if (!animeId) return res.status(400).json({ error: "Anime id must be a number" });
   const entry = await WatchlistEntry.findOne({ userId: req.user._id, animeId });
+  if (entry) {
+    try {
+      const anime = await anilist.getAnime(animeId);
+      await clampEntries([entry], new Map([[animeId, anime]]));
+    } catch {
+      // AniList unavailable: return the entry as saved
+    }
+  }
   res.json({ entry: entry ? publicEntry(entry) : null });
 }
 

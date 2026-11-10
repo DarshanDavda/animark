@@ -143,6 +143,16 @@ body {
   animation: panel-in 300ms ease-out both;
   animation-delay: calc(var(--i) * 60ms);
 }
+/* Panel 1 holds the page's largest image. It slides in like the others but doesn't fade from opacity 0,
+   because the browser only counts an image as painted once it's visible, which delayed the page's
+   largest contentful paint by the length of the fade. */
+@keyframes panel-slide {
+  from { transform: translateX(-28px); }
+  to { transform: none; }
+}
+.season-spread-animate .spread-panel-1 {
+  animation-name: panel-slide;
+}
 @media (prefers-reduced-motion: reduce) {
   .season-spread-animate .spread-panel { animation: none; }
 }
@@ -192,4 +202,9 @@ body {
   .auth-panel {
     clip-path: polygon(0 0, 100% 0, calc(100% - 8%) 100%, 0 100%);
   }
+}
+
+/* Avatar: a small angled manga panel, the same slant as the site icon. */
+.avatar-shape {
+  clip-path: polygon(17% 0, 100% 0, 83% 100%, 0 100%);
 }

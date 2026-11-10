@@ -19,3 +19,13 @@ export function progressLabel(progress, episodes) {
   if (!progress) return "Not started";
   return episodes ? `Episode ${progress} of ${episodes}` : `Episode ${progress}`;
 }
+
+// Compact progress for the profile cards: "Ep 8 / 220", "Ep 6 / 6 aired" (show still airing), or
+// "Ep 8" when the episode count isn't known.
+export function episodeLabel(progress, total, aired) {
+  if (aired != null) return `Ep ${progress} / ${aired} aired`;
+  return total ? `Ep ${progress} / ${total}` : `Ep ${progress}`;
+}
+
+// The first letter of a name, for the default avatar.
+export const initialOf = (name) => (Array.from((name ?? "").trim())[0] ?? "?").toUpperCase();

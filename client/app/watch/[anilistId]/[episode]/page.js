@@ -46,7 +46,7 @@ async function Watch({ params }) {
   let anime, official;
   try {
     [anime, official] = await Promise.all([
-      apiGet(`/api/anime/${anilistId}`),
+      apiGet(`/api/anime/${anilistId}`), // independent, so they run in parallel
       apiGet(`/api/watch/${anilistId}`),
     ]);
   } catch (err) {
