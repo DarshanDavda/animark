@@ -1,0 +1,11 @@
+{
+  "name": "anime-hosting",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently --names server,client,recommender --prefix-colors green,cyan,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\" \"cd recommender && .venv\\Scripts\\python -m uvicorn main:app --reload --port 8000\"",
+    "install:all": "npm install && npm install --prefix server && npm install --prefix client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
