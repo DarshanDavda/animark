@@ -6,7 +6,14 @@ import Notice from "@/components/Notice";
 import Screentone from "@/components/Screentone";
 import { apiGet } from "@/lib/api";
 
-export const metadata = { title: "Search" };
+// "Search" on its own; "Results for "fri"" with a query. Result pages aren't worth indexing.
+export async function generateMetadata({ searchParams }) {
+  const raw = (await searchParams).q;
+  const q = (Array.isArray(raw) ? raw[0] : raw)?.trim().slice(0, 60);
+  return q
+    ? { title: `Results for “${q}”`, robots: { index: false, follow: true } }
+    : { title: "Search", description: "Search anime by title and filter by genre, year, season, format and status." };
+}
 
 const KEYS = ["q", "genre", "year", "season", "format", "status", "sort", "page"];
 

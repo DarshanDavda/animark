@@ -1,6 +1,6 @@
-# Anime Discovery & Streaming Site
+# AniMark · Discover and track anime
 
-A full-stack anime discovery site with a polished, modern streaming-site UI (dark theme, carousels, detail pages, watchlists), plus an ML-powered recommendation service.
+AniMark is a full-stack anime discovery site with a polished, modern streaming-site UI (dark theme, carousels, detail pages, watchlists), plus an ML-powered recommendation service.
 
 ## Content rule (non-negotiable)
 
@@ -74,7 +74,7 @@ Never add code that scrapes, embeds, proxies or links to episodes from unofficia
 - `GET /api/anime/:id`
 - `GET /api/anime/search?q=&genre=&year=&season=&format=&status=&sort=&page=`
 - `GET /api/schedule?week=`
-- `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
+- `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` (always 200: `{ user }`, or `{ user: null }` when logged out; every other protected route answers 401)
 - `GET/POST/PATCH/DELETE /api/watchlist`
 - `GET/POST /api/anime/:id/comments`
 - `POST/DELETE /api/anime/:id/rating`, `GET /api/anime/:id/rating` (site average once 3+ ratings, plus your own)
@@ -215,4 +215,11 @@ Work one phase at a time. Finish, test and commit before starting the next.
 - [x] **Phase 4 — Auth + watchlist**: signup/login/logout with JWT cookies, protected routes, watchlist CRUD, profile page with status tabs and progress.
 - [x] **Phase 5 — Official free episodes**: whitelist of official YouTube channels and an AniList ID → playlist mapping (server verifies every playlist's channel is whitelisted), YouTube Data API service with 6-hour cache, `/api/watch/*` endpoints, `/watch/[anilistId]/[episode]` page with the IFrame Player API, episode list, prev/next, "This episode can't play here" fallback, watchlist progress updated when an episode ends, "Watch free" button on detail pages and a "Watch free" homepage row.
 - [x] **Phase 6 — Recommender**: FastAPI service, content-based model on genres, tags, studios and synopsis (TF-IDF or embeddings + cosine similarity), "Because you watched X" and "Similar anime" sections; collaborative filtering from watchlists later.
-- [ ] **Phase 7 — Community + polish + deploy** (comments, ratings and the schedule page are done; ratings feed the recommender profile): loading skeletons, SEO metadata, deploy to Vercel + Render + Atlas. Also: Jikan fallback for AniList failures; per-show tab titles with `generateMetadata`; unknown anime ids return HTTP 404 (currently the not-found page streams with status 200).
+- [ ] **Phase 7 — Community + polish + deploy**
+  - [x] Comments, ratings (feeding the recommender), schedule page, loading skeletons
+  - [x] Branding: the site is **AniMark** (default title "AniMark · Discover and track anime", description "Discover, track and get recommendations for anime"), SVG favicon/app icon plus PNG fallbacks
+  - [x] Per-page tab titles and Open Graph images with `generateMetadata` (detail, watch, search, profile)
+  - [x] Unknown anime ids and episode numbers return a real HTTP 404 (`client/proxy.js` checks before the page streams)
+  - [x] `/api/auth/me` returns 200 `{ user: null }` when logged out; profile "+1 episode" button; Lighthouse audit of home, detail and watch pages
+  - [ ] Deploy to Vercel + Render + Atlas
+  - Later: Jikan fallback for AniList failures. `api.jikan.moe` timed out from the development machine (repeated attempts, 8 to 12 s), so it couldn't be built or tested. Revisit when it's reachable: list and detail endpoints would fall back to Jikan, then map MAL ids to AniList ids with `Media(idMal_in: ...)`.

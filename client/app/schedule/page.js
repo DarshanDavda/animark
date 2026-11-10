@@ -1,6 +1,6 @@
 import ScheduleView from "@/components/ScheduleView";
 
-export const metadata = { title: "Schedule" };
+export const metadata = { title: "Schedule", description: "Anime episodes airing this week, in your time zone." };
 
 export default function SchedulePage() {
   return (

@@ -14,6 +14,7 @@ router.get("/upcoming", anime.upcoming);
 router.get("/search", anime.search);
 router.get("/genres", anime.genres);
 router.get("/:id/similar", anime.similar);
+router.get("/:id/exists", anime.exists);
 router.get("/:id/comments", community.listComments);
 router.post("/:id/comments", requireAuth, ...commentLimiter, community.createComment);
 router.delete("/:id/comments/:commentId", requireAuth, community.deleteComment);

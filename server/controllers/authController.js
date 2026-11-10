@@ -56,6 +56,8 @@ export function logout(req, res) {
   res.json({ ok: true });
 }
 
+// Always 200: { user } when logged in, { user: null } when not. "Who am I" is a normal question for a
+// logged-out visitor, so it isn't an error (and doesn't show up as a failed request in the browser).
 export function me(req, res) {
-  res.json(publicUser(req.user));
+  res.json({ user: req.user ? publicUser(req.user) : null });
 }

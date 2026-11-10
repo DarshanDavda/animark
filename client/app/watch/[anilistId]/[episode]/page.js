@@ -9,6 +9,34 @@ import WatchPlayer from "@/components/WatchPlayer";
 import { apiGet, ApiError } from "@/lib/api";
 import { readableAccent } from "@/lib/color";
 import { displayTitle } from "@/lib/format";
+import { snippet } from "@/lib/seo";
+
+export async function generateMetadata({ params }) {
+  const { anilistId, episode } = await params;
+  let anime;
+  try {
+    anime = await apiGet(`/api/anime/${encodeURIComponent(anilistId)}`);
+  } catch {
+    return { title: "Watch" };
+  }
+  const show = displayTitle(anime.title);
+  const title = `${show}, episode ${episode}`;
+  const description = snippet(`Watch episode ${episode} of ${show} free from the official publisher on YouTube. ${anime.description ?? ""}`);
+  const cover = anime.coverImage?.extraLarge;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/watch/${anime.id}/${episode}` },
+    openGraph: {
+      title: `${title} · AniMark`,
+      description,
+      url: `/watch/${anime.id}/${episode}`,
+      type: "website",
+      images: cover ? [{ url: cover, alt: `Cover art for ${show}` }] : undefined,
+    },
+    twitter: { card: cover ? "summary_large_image" : "summary", title: `${title} · AniMark`, description, images: cover ? [cover] : undefined },
+  };
+}
 
 async function Watch({ params }) {
   const { anilistId, episode } = await params;

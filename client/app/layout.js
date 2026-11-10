@@ -19,9 +19,16 @@ const body = Zen_Kaku_Gothic_New({
   display: "swap",
 });
 
+const DESCRIPTION = "Discover, track and get recommendations for anime";
+
 export const metadata = {
-  title: "Anime discovery",
-  description: "Find your next anime. Browse what's airing, search, and keep a watchlist.",
+  // Absolute URLs for social previews. Set NEXT_PUBLIC_SITE_URL to the deployed address.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  title: { default: "AniMark · Discover and track anime", template: "%s · AniMark" },
+  description: DESCRIPTION,
+  applicationName: "AniMark",
+  openGraph: { siteName: "AniMark", type: "website", title: "AniMark · Discover and track anime", description: DESCRIPTION },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }) {

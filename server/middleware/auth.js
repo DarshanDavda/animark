@@ -50,7 +50,8 @@ export async function optionalAuth(req, res, next) {
     try {
       req.user = await userFromToken(token);
     } catch {
-      // Treated as logged out; requireAuth is what reports expired sessions.
+      // Treated as logged out. A bad, expired or orphaned token is cleared so it isn't re-checked every time.
+      clearAuthCookie(res);
     }
   }
   next();

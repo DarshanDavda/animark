@@ -74,7 +74,7 @@ def create_app(model: Model | None = None) -> FastAPI:
                 log.error("Model not loaded: %s. Run fetch_catalogue.py and build_model.py.", err)
         yield
 
-    app = FastAPI(title="Anime recommender", lifespan=lifespan)
+    app = FastAPI(title="AniMark recommender", lifespan=lifespan)
 
     def current() -> Model:
         m = app.state.model

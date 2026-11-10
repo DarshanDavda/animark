@@ -1,4 +1,6 @@
-# Anime Discovery & Streaming Site
+# AniMark · Discover and track anime
+
+Discover, track and get recommendations for anime.
 
 See CLAUDE.md for architecture, design system and build phases.
 

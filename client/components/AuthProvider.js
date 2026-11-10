@@ -15,8 +15,8 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let cancelled = false;
     userGet("/api/auth/me")
-      .then((u) => !cancelled && setUser(u))
-      .catch(() => {}) // 401 or offline: treat as logged out
+      .then((d) => !cancelled && setUser(d.user)) // { user: null } when logged out
+      .catch(() => {}) // offline: treat as logged out
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;

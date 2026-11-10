@@ -8,8 +8,10 @@ import AnimeCard from "@/components/AnimeCard";
 import Notice from "@/components/Notice";
 import ProgressBar from "@/components/ProgressBar";
 import Screentone from "@/components/Screentone";
-import { userGet } from "@/lib/api";
+import { useToast } from "@/components/Toaster";
+import { userGet, userSend } from "@/lib/api";
 import { readableAccent } from "@/lib/color";
+import { displayTitle } from "@/lib/format";
 import { STATUSES, progressLabel } from "@/lib/watchlist";
 
 const EMPTY_TAB = {
@@ -23,25 +25,113 @@ function Progress({ entry }) {
   const episodes = entry.anime?.episodes;
   return (
     <div className="mt-1">
-      <p className="text-sm text-muted">{progressLabel(entry.progress, episodes)}</p>
+      <p className="text-sm text-muted" role="status">
+        {progressLabel(entry.progress, episodes)}
+      </p>
       {episodes ? <ProgressBar value={entry.progress} max={episodes} className="mt-1" /> : null}
     </div>
   );
 }
 
-function Entry({ entry }) {
-  // AniList was unreachable when this list loaded: still link to the show.
-  if (!entry.anime) {
+const textButton = "text-sm text-paper underline underline-offset-4 hover:no-underline disabled:opacity-60";
+
+// "+1 episode" under a card in the Watching tab. It updates the entry in place and stops at the
+// show's episode count; reaching the last episode asks whether to mark the show completed.
+function EpisodeStepper({ entry, onChange }) {
+  const { expire } = useAuth();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const episodes = entry.anime?.episodes ?? null;
+  const atEnd = episodes !== null && entry.progress >= episodes;
+
+  async function patch(body, afterMessage) {
+    setBusy(true);
+    try {
+      onChange(await userSend("PATCH", `/api/watchlist/${entry.animeId}`, body));
+      if (afterMessage) toast(afterMessage);
+      return true;
+    } catch (err) {
+      expire(err);
+      toast(
+        err.status === 401
+          ? "Your session has expired. Log in again."
+          : err.status === 0
+            ? "Couldn't reach the server. Check your connection and try again."
+            : `Couldn't update your watchlist. ${err.message}`,
+      );
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addEpisode() {
+    if (atEnd) return;
+    const ok = await patch({ progress: entry.progress + 1 });
+    if (ok && episodes !== null && entry.progress + 1 >= episodes) setAsking(true);
+  }
+
+  async function complete() {
+    if (await patch({ status: "completed" }, "Marked as completed")) setAsking(false);
+  }
+
+  if (asking) {
     return (
-      <Link href={`/anime/${entry.animeId}`} className="block w-full">
-        <Screentone className="aspect-[2/3] rounded-[4px]" />
-        <p className="mt-1 text-base font-medium">Show {entry.animeId}</p>
-        <Progress entry={entry} />
-      </Link>
+      <div className="mt-1 text-sm">
+        <p>That was the last episode. Mark it as completed?</p>
+        <p className="mt-1 flex gap-4">
+          <button type="button" onClick={complete} disabled={busy} className={textButton}>
+            Mark as completed
+          </button>
+          <button type="button" onClick={() => setAsking(false)} disabled={busy} className="text-muted underline underline-offset-4 hover:text-paper">
+            Not yet
+          </button>
+        </p>
+      </div>
+    );
+  }
+  if (atEnd) {
+    return (
+      <p className="mt-1">
+        <button type="button" onClick={complete} disabled={busy} className={textButton}>
+          Mark as completed
+        </button>
+      </p>
     );
   }
   return (
-    <AnimeCard anime={entry.anime} className="w-full" footer={<Progress entry={entry} />} />
+    <p className="mt-1">
+      <button type="button" onClick={addEpisode} disabled={busy} className={textButton}>
+        +1 episode
+        <span className="sr-only"> for {entry.anime ? displayTitle(entry.anime.title) : `show ${entry.animeId}`}</span>
+      </button>
+    </p>
+  );
+}
+
+function Entry({ entry, onChange }) {
+  // Only the Watching tab has the stepper.
+  const stepper = entry.status === "watching" ? <EpisodeStepper entry={entry} onChange={onChange} /> : null;
+  const footer = <Progress entry={entry} />;
+  // AniList was unreachable when this list loaded: still link to the show.
+  if (!entry.anime) {
+    return (
+      <>
+        <Link href={`/anime/${entry.animeId}`} className="block w-full">
+          <Screentone className="aspect-[2/3] rounded-[4px]" />
+          <p className="mt-1 text-base font-medium">Show {entry.animeId}</p>
+          {footer}
+        </Link>
+        {stepper}
+      </>
+    );
+  }
+  return (
+    <>
+      <AnimeCard anime={entry.anime} className="w-full" footer={footer} />
+      {stepper}
+    </>
   );
 }
 
@@ -73,6 +163,11 @@ export default function ProfileView() {
   }, [userId, expire]);
 
   if (loading || !user) return <Screentone className="mx-auto mt-10 h-72 max-w-6xl" aria-busy="true" />;
+
+  // Keeps the server's answer for one entry (its anime details stay as loaded).
+  function updateEntry(animeId, updated) {
+    setData((d) => ({ ...d, entries: d.entries.map((e) => (e.animeId === animeId ? { ...e, ...updated } : e)) }));
+  }
 
   const entries = data?.entries ?? [];
   const counts = Object.fromEntries(STATUSES.map((s) => [s.value, entries.filter((e) => e.status === s.value).length]));
@@ -142,7 +237,7 @@ export default function ProfileView() {
               <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                 {shown.map((e) => (
                   <li key={e.animeId} style={{ "--show": readableAccent(e.anime?.coverImage?.color) }}>
-                    <Entry entry={e} />
+                    <Entry entry={e} onChange={(u) => updateEntry(e.animeId, u)} />
                   </li>
                 ))}
               </ul>

@@ -15,7 +15,7 @@ export default function Navbar() {
         className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3"
       >
         <Link href="/" className="font-display text-xl text-paper">
-          Anime
+          AniMark
         </Link>
         <ul className="flex items-center gap-5 text-sm font-medium">
           {links.map((l) => (

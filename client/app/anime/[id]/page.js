@@ -13,7 +13,36 @@ import TrailerButton from "@/components/TrailerButton";
 import WatchlistControl from "@/components/WatchlistControl";
 import { apiGet, ApiError } from "@/lib/api";
 import { readableAccent } from "@/lib/color";
+import { snippet } from "@/lib/seo";
 import { displayTitle, metaLine, nativeTitle, sentenceCase, seasonLabel, statusLabel } from "@/lib/format";
+
+// Tab title "Frieren: Beyond Journey's End · AniMark" (the layout adds the suffix), and link previews
+// with the show's cover. The fetch is shared with the page's own (same URL, same request).
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  let a;
+  try {
+    a = await apiGet(`/api/anime/${encodeURIComponent(id)}`);
+  } catch {
+    return { title: "Anime" }; // missing shows never reach here (the proxy answers 404); this is an AniList outage
+  }
+  const title = displayTitle(a.title);
+  const description = snippet(a.description) || `${title}: ${metaLine(a)}`;
+  const cover = a.coverImage?.extraLarge;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/anime/${a.id}` },
+    openGraph: {
+      title: `${title} · AniMark`,
+      description,
+      url: `/anime/${a.id}`,
+      type: "website",
+      images: cover ? [{ url: cover, alt: `Cover art for ${title}` }] : undefined,
+    },
+    twitter: { card: cover ? "summary_large_image" : "summary", title: `${title} · AniMark`, description, images: cover ? [cover] : undefined },
+  };
+}
 
 function Skeleton() {
   return <Screentone className="h-72" aria-busy="true" />;

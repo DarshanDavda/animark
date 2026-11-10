@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>AniMark</title>
+  <defs>
+    <pattern id="tone" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2" fill="#edebf5"/>
+    </pattern>
+    <clipPath id="panel">
+      <polygon points="17,9 54,9 47,55 10,55"/>
+    </clipPath>
+  </defs>
+  <rect width="64" height="64" rx="12" fill="#211d38"/>
+  <g clip-path="url(#panel)">
+    <rect width="64" height="64" fill="url(#tone)"/>
+  </g>
+  <polygon points="17,9 54,9 47,55 10,55" fill="none" stroke="#edebf5" stroke-width="3.5" stroke-linejoin="round"/>
+</svg>

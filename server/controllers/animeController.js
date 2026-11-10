@@ -30,6 +30,19 @@ export function detail(req, res, next) {
   return handler(() => anilist.getAnime(id))(req, res, next);
 }
 
+// Cheap existence check (answers from the 24-hour detail cache) for the client's proxy, which uses it
+// to return a real HTTP 404 before a page starts streaming. 200 { id } or 404.
+export function exists(req, res, next) {
+  if (!/^\d{1,9}$/.test(req.params.id)) {
+    return res.status(400).json({ error: "Anime id must be a number" });
+  }
+  const id = Number(req.params.id);
+  return handler(async () => {
+    await anilist.getAnime(id);
+    return { id };
+  })(req, res, next);
+}
+
 // Similar shows from the recommender. Always 200: an empty list when it's down.
 export async function similar(req, res, next) {
   if (!/^\d{1,9}$/.test(req.params.id)) {

@@ -69,7 +69,7 @@ export default function SeasonSpread({ shows }) {
             <div className="spread-caption">
               <span aria-hidden="true" className="block h-[3px] bg-[var(--show)]" />
               <div className="bg-ink px-3 pb-2 pt-1.5">
-                <h3 className="font-display line-clamp-2 text-base md:text-[20px]">{title}</h3>
+                <h2 className="font-display line-clamp-2 text-base md:text-[20px]">{title}</h2>
                 {nativeTitle(show.title) && (
                   <p className="truncate text-sm text-muted">{nativeTitle(show.title)}</p>
                 )}
