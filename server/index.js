@@ -21,8 +21,11 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
   process.exit(1);
 }
 
-// Behind Render's proxy, so rate limiting sees the real client IP.
-if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
+// How many proxies sit in front of us, so rate limiting sees the visitor's IP rather than a proxy's. In
+// production requests arrive through Vercel's /api rewrite and then Render's proxy. Check the value with
+// GET /api/health/ip after deploying: "ip" should be your own address.
+const hops = Number(process.env.TRUST_PROXY ?? (process.env.NODE_ENV === "production" ? 1 : 0));
+if (hops > 0) app.set("trust proxy", hops);
 
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:3000", credentials: true }));

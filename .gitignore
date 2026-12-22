@@ -1,4 +1,4 @@
 .DS_Store
-recommender/data/
+recommender/data/*.jsonl
 recommender/.pytest_cache/
 node_modules/

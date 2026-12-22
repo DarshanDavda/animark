@@ -40,3 +40,23 @@ To run one service on its own:
 - Client: `cd client && npm run dev`
 - Server: `cd server && npm run dev`
 - Recommender: `cd recommender && .venv\Scripts\python -m uvicorn main:app --reload --port 8000`
+
+## Deploy
+
+The client goes to **Vercel**, the API and recommender to **Render** (`render.yaml`), the database is **MongoDB Atlas**. The browser only ever talks to the Vercel site: Next forwards `/api/*` to the Express server (`client/next.config.mjs`), so the login cookie is first-party.
+
+1. **GitHub**: push this repo to a GitHub repository (Render and Vercel deploy from it).
+2. **Atlas**: under Network Access, allow `0.0.0.0/0` (Render's free plan has no fixed IP addresses). Use the cluster's connection string as `MONGODB_URI`.
+3. **Render**: New > Blueprint, pick the repository. It creates `animark-server` and `animark-recommender` and asks for the secret values:
+   - `MONGODB_URI`, `YOUTUBE_API_KEY`, and optionally `UPSTASH_REDIS_URL` / `UPSTASH_REDIS_TOKEN` (without them the cache is in memory only)
+   - `RECOMMENDER_URL`: the recommender's address, e.g. `https://animark-recommender.onrender.com`
+   - `CLIENT_URL`: the Vercel address (fill in after step 4, then redeploy)
+   - `JWT_SECRET` is generated for you.
+4. **Vercel**: New Project, pick the repository, set **Root Directory** to `client`, and add the variables:
+   - `API_URL`: the server's Render address, e.g. `https://animark-server.onrender.com`
+   - `NEXT_PUBLIC_SITE_URL`: the Vercel address, e.g. `https://animark.vercel.app`
+
+   Open the server's `/api/health` first so it's awake: the build prerenders the homepage from the API.
+5. **Check**: open `https://<vercel address>/api/health/ip`. `ip` should be your own address; if it's a proxy's, change `TRUST_PROXY` on Render (it sets how many proxies to skip, so rate limits apply per visitor).
+
+Render's free services sleep after 15 minutes without traffic, so the first request after that takes about a minute. Recommendations are skipped (empty) while the recommender wakes up.

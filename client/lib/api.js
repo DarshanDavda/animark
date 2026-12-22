@@ -1,4 +1,11 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+// Where the Express API lives, for code running on the Next server (server components, proxy.js, the
+// /api rewrite in next.config.mjs).
+export const SERVER_API_URL = (process.env.API_URL || "http://localhost:5000").replace(/\/$/, "");
+
+// The browser calls /api/... on this site and Next forwards it to the API (next.config.mjs rewrites). The
+// login cookie is then first-party: the API's own host (onrender.com) would be a third-party site to a page
+// on vercel.app, and the browser wouldn't send it the cookie.
+const API_URL = typeof window === "undefined" ? SERVER_API_URL : "";
 
 export class ApiError extends Error {
   constructor(message, status) {

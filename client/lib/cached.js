@@ -1,7 +1,5 @@
 import { cacheLife } from "next/cache";
-import { ApiError } from "@/lib/api";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+import { ApiError, SERVER_API_URL as API_URL } from "@/lib/api";
 
 /**
  * GET from our Express API, remembered by Next for 15 minutes (served stale for up to an hour while it

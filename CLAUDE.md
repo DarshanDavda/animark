@@ -87,7 +87,8 @@ Never add code that scrapes, embeds, proxies or links to episodes from unofficia
 Never commit secrets. Each app has its own git-ignored `.env` and a committed `.env.example`.
 
 - **server/.env**: `PORT`, `MONGODB_URI`, `JWT_SECRET`, `UPSTASH_REDIS_URL`, `UPSTASH_REDIS_TOKEN`, `YOUTUBE_API_KEY`, `CLIENT_URL`, `RECOMMENDER_URL`
-- **client/.env.local**: `NEXT_PUBLIC_API_URL`
+- **client/.env.local**: `API_URL` (the Express API, used on the Next server; the browser calls `/api/*` on the site itself, which `next.config.mjs` rewrites to it so the auth cookie is first-party), `NEXT_PUBLIC_SITE_URL`
+- **server/.env** also: `TRUST_PROXY` (proxy hops; production is Vercel then Render, check with `/api/health/ip`)
 - **recommender/.env**: `MONGODB_URI` (read-only use)
 
 ## Conventions

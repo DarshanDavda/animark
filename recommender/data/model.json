@@ -1,0 +1,12 @@
+{
+  "weights": {
+    "genres": 0.3,
+    "tags": 0.3,
+    "studios": 0.1,
+    "description": 0.3
+  },
+  "shows": 5000,
+  "features": 29024,
+  "neighbours": 50,
+  "franchises": 2831
+}

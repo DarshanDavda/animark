@@ -1,0 +1,46 @@
+# Render blueprint: the Express API and the Python recommender. The client deploys to Vercel.
+# Secrets are marked sync: false, so Render asks for them when the blueprint is first applied.
+services:
+  - type: web
+    name: animark-server
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: UPSTASH_REDIS_URL
+        sync: false
+      - key: UPSTASH_REDIS_TOKEN
+        sync: false
+      - key: CLIENT_URL
+        sync: false # the Vercel address, e.g. https://animark.vercel.app
+      - key: RECOMMENDER_URL
+        sync: false # the recommender's Render address, e.g. https://animark-recommender.onrender.com
+      - key: WATCH_REGION
+        value: IN
+      - key: TRUST_PROXY
+        value: "2" # Vercel, then Render; confirm with GET /api/health/ip
+
+  - type: web
+    name: animark-recommender
+    runtime: python
+    rootDir: recommender
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.7"

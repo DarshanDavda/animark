@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
+import { SERVER_API_URL as API_URL } from "@/lib/api";
 
 // Returns a real HTTP 404 for shows and episodes that don't exist. A page that streams (everything
 // under a <Suspense> boundary) has already sent "200" by the time it can call notFound(), so the
 // check runs here instead, before any HTML is sent. The server answers from its caches, so these
 // are cheap. If the API can't be reached we let the page through: it shows its own error message.
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export const config = { matcher: ["/anime/:id", "/watch/:anilistId/:episode"] };
 

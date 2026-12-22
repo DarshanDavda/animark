@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 // This directory. The repo root also has a package.json and lockfile (for the `npm run dev` script that runs all
 // three services), which made Next guess the wrong workspace root, so both settings below say it outright.
 const clientDir = fileURLToPath(new URL(".", import.meta.url));
+const apiUrl = (process.env.API_URL || "http://localhost:5000").replace(/\/$/, "");
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -21,6 +22,11 @@ const nextConfig = {
       { protocol: "https", hostname: "s4.anilist.co" },
       { protocol: "https", hostname: "i.ytimg.com" },
     ],
+  },
+  // The browser calls /api/... on this site and it's forwarded to the Express API, so the login cookie is
+  // first-party (see lib/api.js). No page here lives under /api.
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
   },
   outputFileTracingRoot: clientDir,
   turbopack: {
