@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -14,6 +14,7 @@ import { useToast } from "@/components/Toaster";
 import { userGet, userSend } from "@/lib/api";
 import { readableAccent } from "@/lib/color";
 import { displayTitle } from "@/lib/format";
+import { PhotoError, avatarFromFile } from "@/lib/photo";
 import { STATUSES, progressLabel } from "@/lib/watchlist";
 
 const EMPTY_TAB = {
@@ -57,25 +58,38 @@ function Entry({ entry, onChange }) {
   );
 }
 
-// Pick one of your watchlist shows as your avatar (its cover, cropped to the avatar shape) or go back to your initial.
+// Upload your own photo, pick one of your watchlist shows as your avatar (its cover, cropped to the avatar
+// shape), or go back to your initial.
 function AvatarPicker({ entries }) {
   const { user, expire, updateUser } = useAuth();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const fileInput = useRef(null);
   const choices = entries.filter((e) => e.anime?.coverImage?.large);
+  const hasPhoto = user.avatar?.startsWith("/");
 
-  async function choose(animeId, message) {
+  async function change(send, message) {
     setBusy(true);
     try {
-      updateUser(await userSend("PATCH", "/api/auth/avatar", { animeId }));
+      updateUser(await send());
       toast(message);
     } catch (err) {
       expire(err);
-      toast(err.status === 0 ? "Couldn't reach the server. Check your connection and try again." : `Couldn't change your avatar. ${err.message}`);
+      if (err instanceof PhotoError) toast(err.message);
+      else toast(err.status === 0 ? "Couldn't reach the server. Check your connection and try again." : `Couldn't change your avatar. ${err.message}`);
     } finally {
       setBusy(false);
     }
+  }
+
+  const choose = (animeId, message) => change(() => userSend("PATCH", "/api/auth/avatar", { animeId }), message);
+
+  function upload(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so picking the same file again still fires a change
+    if (!file) return;
+    change(async () => userSend("PUT", "/api/auth/avatar/photo", await avatarFromFile(file)), "Photo uploaded");
   }
 
   return (
@@ -92,8 +106,17 @@ function AvatarPicker({ entries }) {
           aria-controls="avatar-choices"
           className="rounded-sm border border-tone px-4 py-2 font-bold text-paper hover:border-paper"
         >
-          Change avatar
+          Choose a show
         </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => fileInput.current?.click()}
+          className="rounded-sm border border-tone px-4 py-2 font-bold text-paper hover:border-paper disabled:opacity-60"
+        >
+          {hasPhoto ? "Upload a new photo" : "Upload a photo"}
+        </button>
+        <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} className="sr-only" tabIndex={-1} aria-hidden="true" />
         {user.avatar && (
           <button type="button" disabled={busy} onClick={() => choose(null, "Avatar reset to your initial")} className="text-muted underline underline-offset-4 hover:text-paper disabled:opacity-60">
             Use my initial

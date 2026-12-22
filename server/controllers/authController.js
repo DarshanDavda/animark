@@ -60,8 +60,11 @@ export function logout(req, res) {
 
 // PATCH /api/auth/avatar { animeId } picks a show from the user's own watchlist as their avatar (its
 // cover, looked up on AniList here, never taken from the client); { animeId: null } goes back to the initial.
+// Either choice replaces an uploaded photo, so the photo itself is deleted too.
 export async function setAvatar(req, res) {
   const { animeId } = req.body ?? {};
+  req.user.avatarData = undefined;
+  req.user.avatarType = undefined;
   if (animeId === null) {
     req.user.avatar = null;
     req.user.avatarAnimeId = null;
@@ -83,6 +86,53 @@ export async function setAvatar(req, res) {
   req.user.avatarAnimeId = animeId;
   await req.user.save();
   res.json(publicUser(req.user));
+}
+
+export const MAX_PHOTO_BYTES = 150 * 1024;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+// The image type from the file's own first bytes, never from the client's Content-Type header. Only these
+// three are accepted (no SVG, which can carry script).
+function photoType(buf) {
+  if (buf.length > 12 && buf.toString("latin1", 0, 4) === "RIFF" && buf.toString("latin1", 8, 12) === "WEBP") return "image/webp";
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf.length > 8 && buf.subarray(0, 8).equals(PNG_SIGNATURE)) return "image/png";
+  return null;
+}
+
+// PUT /api/auth/avatar/photo, body: the image bytes. The browser has already cropped it to a square and
+// shrunk it to 256px, so it's small enough to keep on the user record (Render's disk doesn't survive deploys).
+export async function uploadAvatarPhoto(req, res) {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || buf.length === 0) return res.status(400).json({ error: "Choose a photo to upload" });
+  const type = photoType(buf);
+  if (!type) return res.status(400).json({ error: "Use a JPEG, PNG or WebP photo" });
+
+  // The version in the URL changes with every upload, so browsers can cache each photo for good.
+  const avatar = `/api/auth/avatar/${req.user.id}?v=${Date.now()}`;
+  await User.updateOne(
+    { _id: req.user._id },
+    { $set: { avatar, avatarAnimeId: null, avatarData: buf, avatarType: type } },
+  );
+  req.user.avatar = avatar;
+  req.user.avatarAnimeId = null;
+  res.json(publicUser(req.user));
+}
+
+// GET /api/auth/avatar/:userId serves an uploaded photo. Public, like any profile picture.
+export async function getAvatarPhoto(req, res) {
+  const { userId } = req.params;
+  if (!/^[a-f\d]{24}$/i.test(userId)) return res.status(404).json({ error: "No photo here" });
+  const user = await User.findById(userId).select("+avatarData +avatarType");
+  if (!user?.avatarData?.length || !user.avatarType) return res.status(404).json({ error: "No photo here" });
+  res.set({
+    "Content-Type": user.avatarType,
+    "Cache-Control": "public, max-age=31536000, immutable",
+    // The site runs on another origin (localhost:3000, Vercel), which helmet's default same-origin would block.
+    "Cross-Origin-Resource-Policy": "cross-origin",
+    "Content-Security-Policy": "default-src 'none'",
+  });
+  res.send(user.avatarData);
 }
 
 // Always 200: { user } when logged in, { user: null } when not. "Who am I" is a normal question for a

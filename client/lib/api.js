@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -9,13 +9,15 @@ export class ApiError extends Error {
 
 async function request(path, { method = "GET", body, credentials } = {}) {
   let res;
+  // A Blob (an image upload) goes as raw bytes with its own type; anything else as JSON.
+  const isBlob = typeof Blob !== "undefined" && body instanceof Blob;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
       cache: "no-store",
       credentials,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? undefined : { "Content-Type": isBlob ? body.type : "application/json" },
+      body: body === undefined || isBlob ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError("Couldn't reach the server", 0);
